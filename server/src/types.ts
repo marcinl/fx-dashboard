@@ -1,0 +1,95 @@
+export type Granularity =
+  | "S10"
+  | "M1"
+  | "M5"
+  | "M15"
+  | "M30"
+  | "H1"
+  | "H4"
+  | "D"
+  | "W"
+  | "M";
+
+export const GRANULARITIES: Granularity[] = [
+  "S10",
+  "M1",
+  "M5",
+  "M15",
+  "M30",
+  "H1",
+  "H4",
+  "D",
+  "W",
+  "M",
+];
+
+/** Approximate duration of one candle, in seconds, per granularity. */
+export const GRANULARITY_SECONDS: Record<Granularity, number> = {
+  S10: 10,
+  M1: 60,
+  M5: 5 * 60,
+  M15: 15 * 60,
+  M30: 30 * 60,
+  H1: 60 * 60,
+  H4: 4 * 60 * 60,
+  D: 24 * 60 * 60,
+  W: 7 * 24 * 60 * 60,
+  M: 30 * 24 * 60 * 60,
+};
+
+export interface Candle {
+  /** Unix seconds, start of the candle period (UTC). */
+  time: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume?: number;
+}
+
+export type AssetClass = "forex" | "metal" | "crypto";
+
+export interface PairDefinition {
+  /** Canonical display symbol, e.g. "USD/EUR". */
+  symbol: string;
+  base: string;
+  quote: string;
+  assetClass: AssetClass;
+  /** id of the DataSource that serves this pair. */
+  sourceId: string;
+  /** Instrument/symbol as understood by the source. */
+  sourceSymbol: string;
+  /** True if the source quotes quote/base and we must invert to get base/quote. */
+  invert: boolean;
+}
+
+export interface PriceTick {
+  symbol: string;
+  time: number;
+  price: number;
+}
+
+export interface SourceConnectionStatus {
+  sourceId: string;
+  ok: boolean;
+  message?: string;
+  lastCheckedAt: number;
+}
+
+export interface DataSourceCredentials {
+  apiKey?: string;
+  accountId?: string;
+  environment?: string;
+  baseUrl?: string;
+}
+
+export interface AppSettings {
+  refreshIntervalSeconds: number;
+  enabledPairs: string[];
+  focusedPair: string;
+  sources: Record<string, DataSourceCredentials>;
+}
+
+export type IndicatorId = "ROC" | "WILLIAMS_R" | "RSI" | "STDDEV";
+
+export type IndicatorPlacement = "off" | "overlay" | "pane";

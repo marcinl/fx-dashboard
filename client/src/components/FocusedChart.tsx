@@ -41,6 +41,7 @@ export function FocusedChart() {
         indicators={data?.indicators ?? []}
         granularity={granularity}
         height={440}
+        resetKey={`${focusedPair}:${granularity}`}
       />
       <IndicatorControls placements={indicatorPlacements} onChange={setIndicatorPlacement} />
     </section>

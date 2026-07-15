@@ -64,6 +64,7 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
       chartRef.current = null;
       candleSeriesRef.current = null;
       indicatorSeriesRef.current = [];
+      lastResetKeyRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -147,7 +148,12 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
         indicatorSeriesRef.current.push(series);
       });
     });
-  }, [candles, indicators, granularity]);
+
+    if (lastResetKeyRef.current !== resetKey) {
+      lastResetKeyRef.current = resetKey;
+      chart.timeScale().fitContent();
+    }
+  }, [candles, indicators, granularity, resetKey]);
 
   return <div ref={containerRef} style={{ width: "100%", height }} />;
 }

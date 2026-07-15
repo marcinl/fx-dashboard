@@ -22,7 +22,13 @@ export function PairTile({ pair }: { pair: PairInfo }) {
         {price !== undefined && <span className="pair-tile-price">{price.toPrecision(6)}</span>}
       </div>
       {status && !status.ok && <ErrorBanner message={status.message ?? `${pair.sourceId} unreachable`} />}
-      <CandleChart candles={data?.candles ?? []} indicators={[]} granularity={TILE_GRANULARITY} height={140} />
+      <CandleChart
+        candles={data?.candles ?? []}
+        indicators={[]}
+        granularity={TILE_GRANULARITY}
+        height={140}
+        resetKey={pair.symbol}
+      />
     </button>
   );
 }

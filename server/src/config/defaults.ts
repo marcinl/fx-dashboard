@@ -1,4 +1,7 @@
 import type { AppSettings, PairDefinition } from "../types.js";
+import { loadSeedCredentials } from "./credentials.js";
+
+const seedCredentials = loadSeedCredentials();
 
 /**
  * Default source assignment per pair. OANDA covers forex + XAU/USD directly.
@@ -83,15 +86,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   focusedPair: "USD/EUR",
   sources: {
     oanda: {
-      apiKey: process.env.OANDA_API_KEY ?? "",
-      accountId: process.env.OANDA_ACCOUNT_ID ?? "",
-      environment: process.env.OANDA_ENV ?? "demo",
+      apiKey: seedCredentials.oanda?.apiKey ?? "",
+      accountId: seedCredentials.oanda?.accountId ?? "",
+      environment: seedCredentials.oanda?.environment ?? "demo",
     },
     "metals-api": {
-      apiKey: process.env.METALS_API_KEY ?? "",
+      apiKey: seedCredentials["metals-api"]?.apiKey ?? "",
     },
     coinmarketcap: {
-      apiKey: process.env.COINMARKETCAP_API_KEY ?? "",
+      apiKey: seedCredentials.coinmarketcap?.apiKey ?? "",
     },
   },
 };

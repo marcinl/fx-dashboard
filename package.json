@@ -11,6 +11,7 @@
     "bin",
     "dist",
     ".env.example",
+    "examples/credentials/credentials.example.json",
     "README.md"
   ],
   "engines": {

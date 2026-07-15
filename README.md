@@ -7,7 +7,9 @@ candlestick charts with technical indicators, built on Node.js + React.
 
 ```bash
 npm install
-cp .env.example .env   # fill in your API keys, or leave blank and edit Settings later
+cp .env.example .env
+mkdir -p credentials
+cp examples/credentials/credentials.example.json credentials/credentials.json   # fill in your API keys, or leave blank and edit Settings later
 npm run build
 npm start
 ```
@@ -66,13 +68,29 @@ Implement the `DataSource` interface in `server/src/sources/` (see
 `server/src/config/defaults.ts` (`PAIR_DEFINITIONS`). No other code needs to
 change - the REST API, caching, indicators, and UI are all source-agnostic.
 
-## Security note
+## Credentials
 
-The OANDA and Metals-API keys used to seed `.env` were shared in plain text
-during setup; consider rotating the OANDA API key from your OANDA account
-settings. Credentials live in `.env` and `data/config.json`, both gitignored;
-this dashboard has no authentication of its own and is intended to run
+API keys/credentials are never hardcoded in source - they only ever come from
+`credentials/credentials.json` at the project root (see
+`examples/credentials/credentials.example.json` for the shape). That file,
+`.env`, and `data/` (which holds the runtime candle cache and a copy of
+whatever you've since edited in the Settings tab) are all gitignored, so
+`git status` / `git add .` won't pick them up and this repo is safe to push
+publicly as-is - double check `git status` before your first commit if you
+want extra peace of mind. Note that only the `credentials/` directory at the
+project root is ignored (via `/credentials/` in `.gitignore`); the similarly
+named `examples/credentials/` directory holding the committed template is
+unaffected. The credentials file location can be overridden with the
+`FX_DASHBOARD_CREDENTIALS_PATH` environment variable if you'd rather keep it
+somewhere outside the repo entirely.
+
+This dashboard has no authentication of its own and is intended to run
 locally/on your own trusted network, not be exposed to the public internet.
+
+**Rotate the OANDA and Metals-API keys used during initial setup** (from your
+OANDA/metals-api.com account settings) - they were shared in plain text over
+chat while building this project, which is a separate exposure from whether
+they ever touched the git repo (they didn't).
 
 ## Testing
 
@@ -84,6 +102,8 @@ Covers: indicator math (ROC/Williams %R/RSI/STDDEV) against hand-computed
 values, each data-source adapter's request/response parsing and pair
 inversion (mocked HTTP, no real network calls), the candle cache/service
 (including fallback-to-cache on source failure and local candle aggregation
-for sources without historical OHLC), the REST API routes, and the dashboard
-store's pair-focus switching (verifying a new pair triggers a fresh fetch and
-the chart shows that pair's data, not stale data from the previous selection).
+for sources without historical OHLC), the credentials loader (missing file ->
+empty config, never throws), the REST API routes, price formatting, and the
+dashboard store's pair-focus switching (verifying a new pair triggers a fresh
+fetch and the chart shows that pair's data, not stale data from the previous
+selection).

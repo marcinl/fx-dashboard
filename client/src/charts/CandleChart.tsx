@@ -6,6 +6,7 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import type { Candle, Granularity, IndicatorSeries } from "../types";
+import { decimalsForMagnitude, formatPrice } from "./priceFormat";
 
 const INDICATOR_COLORS: Record<string, string[]> = {
   ROC: ["#3b82f6"],
@@ -88,6 +89,13 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
       })),
     );
 
+    // Precision that keeps ~6 significant digits regardless of the pair's
+    // magnitude (e.g. 4155.00 for XAU/USD vs. 0.00888399 for JPY/AUD),
+    // instead of lightweight-charts' fixed 2-decimal default.
+    const referencePrice = candles.at(-1)?.close ?? candles[0]?.close ?? 1;
+    const minMove = Math.pow(10, -decimalsForMagnitude(referencePrice));
+    candleSeries.applyOptions({ priceFormat: { type: "custom", formatter: formatPrice, minMove } });
+
     for (const series of indicatorSeriesRef.current) chart.removeSeries(series);
     indicatorSeriesRef.current = [];
 
@@ -103,6 +111,13 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
       const colors = INDICATOR_COLORS[indicator.id] ?? ["#eab308"];
       indicator.lines.forEach((line, lineIdx) => {
         const priceScaleId = `overlay-${indicator.id}`;
+        // STDDEV lines are genuine price-unit values (bands around price);
+        // the others are percentages/oscillator values, so leave them at the
+        // default 2-decimal format.
+        const lineFormat =
+          indicator.id === "STDDEV"
+            ? { priceFormat: { type: "custom" as const, formatter: formatPrice, minMove } }
+            : {};
         const series = chart.addLineSeries({
           color: colors[lineIdx % colors.length],
           lineWidth: 1,
@@ -110,6 +125,7 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
           lastValueVisible: lineIdx === 0,
           priceLineVisible: false,
           title: indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
+          ...lineFormat,
         });
         series.priceScale().applyOptions({
           scaleMargins: { top: 0.05, bottom: 1 - priceBottom },
@@ -127,6 +143,16 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
       const colors = INDICATOR_COLORS[indicator.id] ?? ["#eab308"];
       indicator.lines.forEach((line, lineIdx) => {
         const priceScaleId = `pane-${indicator.id}`;
+        const lineFormat =
+          indicator.id === "STDDEV"
+            ? {
+                priceFormat: {
+                  type: "custom" as const,
+                  formatter: formatPrice,
+                  minMove: Math.pow(10, -decimalsForMagnitude(line.points.at(-1)?.value ?? referencePrice)),
+                },
+              }
+            : {};
         const series = chart.addLineSeries({
           color: colors[lineIdx % colors.length],
           lineWidth: 1,
@@ -139,6 +165,7 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
                 priceRange: { minValue: indicator.fixedRange![0], maxValue: indicator.fixedRange![1] },
               })
             : undefined,
+          ...lineFormat,
         });
         series.priceScale().applyOptions({
           scaleMargins: { top: regionTop, bottom: 1 - regionBottom },

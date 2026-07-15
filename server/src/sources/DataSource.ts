@@ -1,4 +1,4 @@
-import type { Candle, DataSourceCredentials, Granularity, PairDefinition } from "../types.js";
+import type { Candle, DataSourceCredentials, Granularity, PairDefinition, PriceQuote } from "../types.js";
 
 export interface CandleQuery {
   pair: PairDefinition;
@@ -29,9 +29,11 @@ export interface DataSource {
   /** Fetch historical candles. Only called when supportsHistoricalCandles is true. */
   getCandles(query: CandleQuery): Promise<Candle[]>;
 
-  /** Fetch the latest single price for a pair (used for live ticks and, for
-   * sources without historical candles, to build up local candle history). */
-  getLatestPrice(pair: PairDefinition): Promise<{ price: number; time: number }>;
+  /** Fetch the latest bid/ask quote for a pair (used for live ticks and, for
+   * sources without historical candles, to build up local candle history).
+   * Sources with no real spread data (e.g. a single-rate metals/crypto feed)
+   * should return bid === ask. */
+  getLatestPrice(pair: PairDefinition): Promise<PriceQuote>;
 
   testConnection(): Promise<ConnectionTestResult>;
 }

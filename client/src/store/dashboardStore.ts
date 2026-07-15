@@ -153,7 +153,10 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   async manualRefresh() {
     const { focusedPair } = get();
     try {
-      await api.refreshPair(focusedPair);
+      const { ticks } = await api.refreshPair(focusedPair);
+      if (ticks.length > 0) {
+        set((state) => ({ lastTickByPair: { ...state.lastTickByPair, [focusedPair]: ticks[0] } }));
+      }
     } catch {
       // fall through to refetch regardless; status banner reflects the failure
     }

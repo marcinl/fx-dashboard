@@ -27,7 +27,7 @@ function makeOandaLikeSource(overrides: Partial<DataSource> = {}): DataSource {
     supportsHistoricalCandles: true,
     configure: () => {},
     getCandles: async () => [],
-    getLatestPrice: async () => ({ price: 1.23, time: 1000 }),
+    getLatestPrice: async () => ({ bid: 1.23, ask: 1.23, time: 1000 }),
     testConnection: async () => ({ ok: true }),
     ...overrides,
   };
@@ -42,7 +42,7 @@ function makeCryptoLikeSource(overrides: Partial<DataSource> = {}): DataSource {
     getCandles: async () => {
       throw new Error("no historical candles");
     },
-    getLatestPrice: async () => ({ price: 65000, time: 1000 }),
+    getLatestPrice: async () => ({ bid: 65000, ask: 65000, time: 1000 }),
     testConnection: async () => ({ ok: true }),
     ...overrides,
   };
@@ -122,7 +122,7 @@ describe("CandleService", () => {
     const oanda = makeOandaLikeSource({
       getLatestPrice: async () => {
         if (shouldFail) throw new Error("timeout");
-        return { price: 1.1, time: 1 };
+        return { bid: 1.1, ask: 1.1, time: 1 };
       },
     });
     const service = new CandleService(fakeRegistry({ oanda }), repository, status);

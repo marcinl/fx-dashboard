@@ -1,4 +1,4 @@
-import type { Candle, DataSourceCredentials, PairDefinition } from "../types.js";
+import type { Candle, DataSourceCredentials, PairDefinition, PriceQuote } from "../types.js";
 import type { CandleQuery, ConnectionTestResult, DataSource } from "./DataSource.js";
 import { invertCandle } from "./DataSource.js";
 
@@ -84,7 +84,7 @@ export class OandaSource implements DataSource {
     return pair.invert ? candles.map(invertCandle) : candles;
   }
 
-  async getLatestPrice(pair: PairDefinition): Promise<{ price: number; time: number }> {
+  async getLatestPrice(pair: PairDefinition): Promise<PriceQuote> {
     this.assertConfigured();
     if (!this.accountId) {
       throw new Error("OANDA account ID is not configured");
@@ -101,11 +101,13 @@ export class OandaSource implements DataSource {
     if (!quote) {
       throw new Error(`No OANDA price returned for ${pair.sourceSymbol}`);
     }
-    const bid = Number(quote.bids[0]?.price);
-    const ask = Number(quote.asks[0]?.price);
-    const mid = (bid + ask) / 2;
-    const price = pair.invert ? 1 / mid : mid;
-    return { price, time: Math.floor(Number(quote.time)) };
+    const sourceBid = Number(quote.bids[0]?.price);
+    const sourceAsk = Number(quote.asks[0]?.price);
+    // Inverting a price swaps bid/ask: 1/bid > 1/ask, so the new ask (higher)
+    // comes from the original bid, and the new bid (lower) from the original ask.
+    const bid = pair.invert ? 1 / sourceAsk : sourceBid;
+    const ask = pair.invert ? 1 / sourceBid : sourceAsk;
+    return { bid, ask, time: Math.floor(Number(quote.time)) };
   }
 
   async testConnection(): Promise<ConnectionTestResult> {

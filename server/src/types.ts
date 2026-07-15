@@ -63,10 +63,19 @@ export interface PairDefinition {
   invert: boolean;
 }
 
+export interface PriceQuote {
+  bid: number;
+  ask: number;
+  time: number;
+}
+
 export interface PriceTick {
   symbol: string;
   time: number;
+  /** Mid price, i.e. (bid + ask) / 2 - kept for summaries/tile displays. */
   price: number;
+  bid: number;
+  ask: number;
 }
 
 export interface SourceConnectionStatus {

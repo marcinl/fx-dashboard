@@ -52,12 +52,13 @@ export class CandleService {
     const source = this.sources.get(pair.sourceId);
 
     try {
-      const { price, time } = await source.getLatestPrice(pair);
+      const { bid, ask, time } = await source.getLatestPrice(pair);
+      const price = (bid + ask) / 2;
       this.status.report(source.id, true);
       if (!source.supportsHistoricalCandles) {
         this.repository.appendTick(pair.symbol, time, price);
       }
-      return { symbol: pair.symbol, price, time };
+      return { symbol: pair.symbol, price, bid, ask, time };
     } catch (err) {
       this.status.report(source.id, false, (err as Error).message);
       throw err;

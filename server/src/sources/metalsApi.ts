@@ -1,4 +1,4 @@
-import type { Candle, DataSourceCredentials, PairDefinition } from "../types.js";
+import type { Candle, DataSourceCredentials, PairDefinition, PriceQuote } from "../types.js";
 import type { CandleQuery, ConnectionTestResult, DataSource } from "./DataSource.js";
 
 interface MetalsLatestResponse {
@@ -38,7 +38,7 @@ export class MetalsApiSource implements DataSource {
     throw new Error("Metals-API does not provide historical OHLC candles");
   }
 
-  async getLatestPrice(pair: PairDefinition): Promise<{ price: number; time: number }> {
+  async getLatestPrice(pair: PairDefinition): Promise<PriceQuote> {
     this.assertConfigured();
     const url = new URL("https://metals-api.com/api/latest");
     url.searchParams.set("access_key", this.apiKey);
@@ -54,7 +54,9 @@ export class MetalsApiSource implements DataSource {
     if (!rate) {
       throw new Error(`No Metals-API rate returned for ${pair.base}/${pair.quote}`);
     }
-    return { price: 1 / rate, time: data.timestamp };
+    // metals-api only exposes a single spot rate, no bid/ask spread.
+    const price = 1 / rate;
+    return { bid: price, ask: price, time: data.timestamp };
   }
 
   async testConnection(): Promise<ConnectionTestResult> {

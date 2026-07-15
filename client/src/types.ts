@@ -82,6 +82,9 @@ export interface SourceConnectionStatus {
 
 export interface PriceTick {
   symbol: string;
+  /** Mid price, i.e. (bid + ask) / 2. */
   price: number;
+  bid: number;
+  ask: number;
   time: number;
 }

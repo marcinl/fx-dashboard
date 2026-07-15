@@ -58,7 +58,14 @@ export class RefreshScheduler {
     await Promise.allSettled(
       enabledPairs.map(async (symbol) => {
         const result = await this.candleService.refreshPair(symbol);
-        this.wsHub.broadcast({ type: "tick", pair: result.symbol, price: result.price, time: result.time });
+        this.wsHub.broadcast({
+          type: "tick",
+          pair: result.symbol,
+          price: result.price,
+          bid: result.bid,
+          ask: result.ask,
+          time: result.time,
+        });
       }),
     );
   }

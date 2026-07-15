@@ -1,4 +1,4 @@
-import type { Candle, DataSourceCredentials, PairDefinition } from "../types.js";
+import type { Candle, DataSourceCredentials, PairDefinition, PriceQuote } from "../types.js";
 import type { CandleQuery, ConnectionTestResult, DataSource } from "./DataSource.js";
 
 interface CmcQuoteResponse {
@@ -35,7 +35,7 @@ export class CoinMarketCapSource implements DataSource {
     throw new Error("CoinMarketCap free tier does not provide historical OHLCV candles");
   }
 
-  async getLatestPrice(pair: PairDefinition): Promise<{ price: number; time: number }> {
+  async getLatestPrice(pair: PairDefinition): Promise<PriceQuote> {
     this.assertConfigured();
     const url = new URL("https://pro-api.coinmarketcap.com/v2/cryptocurrency/quotes/latest");
     url.searchParams.set("symbol", pair.sourceSymbol);
@@ -51,7 +51,12 @@ export class CoinMarketCapSource implements DataSource {
     if (!quote) {
       throw new Error(`No CoinMarketCap quote returned for ${pair.sourceSymbol}/${pair.quote}`);
     }
-    return { price: quote.price, time: Math.floor(new Date(quote.last_updated).getTime() / 1000) };
+    // CoinMarketCap's quotes/latest endpoint has no bid/ask spread.
+    return {
+      bid: quote.price,
+      ask: quote.price,
+      time: Math.floor(new Date(quote.last_updated).getTime() / 1000),
+    };
   }
 
   async testConnection(): Promise<ConnectionTestResult> {

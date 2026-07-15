@@ -75,7 +75,7 @@ describe("OandaSource", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("api-fxtrade.oanda.com");
   });
 
-  it("inverts the latest price for inverted pairs", async () => {
+  it("inverts and swaps bid/ask for inverted pairs", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({ prices: [{ time: "1000", bids: [{ price: "1.10" }], asks: [{ price: "1.12" }] }] }),
     );
@@ -83,10 +83,12 @@ describe("OandaSource", () => {
 
     const source = new OandaSource();
     source.configure({ apiKey: "key", accountId: "acc" });
-    const { price } = await source.getLatestPrice(eurUsd);
+    const { bid, ask } = await source.getLatestPrice(eurUsd);
 
-    const mid = (1.1 + 1.12) / 2;
-    expect(price).toBeCloseTo(1 / mid, 10);
+    // EUR_USD bid=1.10/ask=1.12 -> inverted USD/EUR bid=1/1.12, ask=1/1.10
+    expect(bid).toBeCloseTo(1 / 1.12, 10);
+    expect(ask).toBeCloseTo(1 / 1.1, 10);
+    expect(bid).toBeLessThan(ask);
   });
 
   it("reports a failed connection test when the request errors", async () => {
@@ -114,8 +116,9 @@ describe("MetalsApiSource", () => {
     );
     const source = new MetalsApiSource();
     source.configure({ apiKey: "key" });
-    const { price } = await source.getLatestPrice(xauUsd);
-    expect(price).toBeCloseTo(1 / 0.0005, 10);
+    const { bid, ask } = await source.getLatestPrice(xauUsd);
+    expect(bid).toBeCloseTo(1 / 0.0005, 10);
+    expect(ask).toBeCloseTo(1 / 0.0005, 10);
   });
 
   it("throws when the API responds with success: false", async () => {
@@ -144,8 +147,9 @@ describe("CoinMarketCapSource", () => {
     );
     const source = new CoinMarketCapSource();
     source.configure({ apiKey: "key" });
-    const { price } = await source.getLatestPrice(btcUsd);
-    expect(price).toBe(65000.5);
+    const { bid, ask } = await source.getLatestPrice(btcUsd);
+    expect(bid).toBe(65000.5);
+    expect(ask).toBe(65000.5);
   });
 
   it("does not support historical candles", async () => {

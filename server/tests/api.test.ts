@@ -56,7 +56,7 @@ describe("API routes", () => {
       supportsHistoricalCandles: true,
       configure: () => {},
       getCandles: async () => candles,
-      getLatestPrice: async () => ({ price: 1.15, time: 200 }),
+      getLatestPrice: async () => ({ bid: 1.14, ask: 1.16, time: 200 }),
       testConnection: async () => ({ ok: true }),
     };
 
@@ -117,7 +117,7 @@ describe("API routes", () => {
   it("POST /api/refresh triggers a live price fetch and reports it", async () => {
     const res = await request(app).post("/api/refresh").query({ pair: "USD/EUR" });
     expect(res.status).toBe(200);
-    expect(res.body.ticks).toEqual([{ symbol: "USD/EUR", price: 1.15, time: 200 }]);
+    expect(res.body.ticks).toEqual([{ symbol: "USD/EUR", price: 1.15, bid: 1.14, ask: 1.16, time: 200 }]);
   });
 
   it("GET /api/status reflects the outcome of prior fetches", async () => {

@@ -3,6 +3,7 @@ import { CandleChart } from "../charts/CandleChart";
 import { ErrorBanner } from "./ErrorBanner";
 import { GranularityControls } from "./GranularityControls";
 import { IndicatorControls } from "./IndicatorControls";
+import { BuySellPanel } from "./BuySellPanel";
 
 export function FocusedChart() {
   const focusedPair = useDashboardStore((s) => s.focusedPair);
@@ -36,13 +37,16 @@ export function FocusedChart() {
       </div>
       {status && !status.ok && <ErrorBanner message={status.message ?? `${pair?.sourceId} unreachable`} />}
       <GranularityControls value={granularity} onChange={setGranularity} />
-      <CandleChart
-        candles={data?.candles ?? []}
-        indicators={data?.indicators ?? []}
-        granularity={granularity}
-        height={440}
-        resetKey={`${focusedPair}:${granularity}`}
-      />
+      <div className="chart-with-overlay">
+        <BuySellPanel bid={tick?.bid} ask={tick?.ask} />
+        <CandleChart
+          candles={data?.candles ?? []}
+          indicators={data?.indicators ?? []}
+          granularity={granularity}
+          height={440}
+          resetKey={`${focusedPair}:${granularity}`}
+        />
+      </div>
       <IndicatorControls placements={indicatorPlacements} onChange={setIndicatorPlacement} />
     </section>
   );

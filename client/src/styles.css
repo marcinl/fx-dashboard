@@ -101,6 +101,73 @@ main {
   margin-bottom: 8px;
 }
 
+.chart-with-overlay {
+  position: relative;
+}
+
+.buy-sell-panel {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.price-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 5px;
+  line-height: 1.1;
+  min-width: 76px;
+}
+
+.price-box-sell {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.6);
+}
+
+.price-box-buy {
+  background: rgba(37, 99, 235, 0.18);
+  border: 1px solid rgba(37, 99, 235, 0.6);
+}
+
+.price-box-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #cbd5e1;
+}
+
+.price-box-value {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+}
+
+.price-box-tail {
+  font-size: 2em;
+  font-weight: 700;
+}
+
+.price-box-flash {
+  animation: price-box-blink 0.5s ease-out;
+}
+
+@keyframes price-box-blink {
+  0% {
+    filter: brightness(2.4);
+  }
+  100% {
+    filter: brightness(1);
+  }
+}
+
 .refresh-button {
   background: #2563eb;
   border: none;

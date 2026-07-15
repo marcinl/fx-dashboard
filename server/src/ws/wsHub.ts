@@ -2,7 +2,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import type { Server } from "node:http";
 
 export type WsMessage =
-  | { type: "tick"; pair: string; price: number; time: number }
+  | { type: "tick"; pair: string; price: number; bid: number; ask: number; time: number }
   | { type: "status"; sourceId: string; ok: boolean; message?: string; lastCheckedAt: number };
 
 /** Thin broadcast hub: every connected client receives every message (fine at this scale). */

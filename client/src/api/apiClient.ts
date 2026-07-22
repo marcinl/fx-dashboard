@@ -4,6 +4,7 @@ import type {
   Granularity,
   IndicatorId,
   IndicatorPlacement,
+  MarketEvent,
   PairInfo,
   PriceTick,
   SourceConnectionStatus,
@@ -59,4 +60,11 @@ export function fetchCandles(
 export function refreshPair(pair?: string): Promise<{ ticks: PriceTick[]; errors: unknown[] }> {
   const query = pair ? `?pair=${encodeURIComponent(pair)}` : "";
   return request(`/api/refresh${query}`, { method: "POST" });
+}
+
+export function fetchEvents(pair: string, from?: number, to?: number): Promise<MarketEvent[]> {
+  const params = new URLSearchParams({ pair });
+  if (from !== undefined) params.set("from", String(from));
+  if (to !== undefined) params.set("to", String(to));
+  return request(`/api/events?${params.toString()}`);
 }

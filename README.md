@@ -41,8 +41,13 @@ npm run dev:client   # terminal 2
 - Background polling (default every 10s, configurable) keeps prices current
   and drives a narrow red "connection lost" banner on any pair whose data
   source is failing. A manual "Refresh now" button forces an immediate fetch.
-- Settings tab: choose which pairs are shown, the refresh interval, and the
-  API credentials for each data source.
+- Settings tab: choose which pairs are shown, the refresh interval, the API
+  credentials for each data source, and the shape/color/label used for each
+  event marker type.
+- Event markers: trades, news releases, or anything else you POST to the
+  events API show up as arrow/rectangle/circle markers on the focused chart;
+  click one for a detail panel (title, description, a value, an optional
+  link). See "Events" below.
 
 ## Supported pairs
 
@@ -67,6 +72,74 @@ Implement the `DataSource` interface in `server/src/sources/` (see
 `server/src/sources/registry.ts`, and point a pair at it in
 `server/src/config/defaults.ts` (`PAIR_DEFINITIONS`). No other code needs to
 change - the REST API, caching, indicators, and UI are all source-agnostic.
+
+## Events
+
+Point-in-time events (a trade you made, a news release, an earnings report,
+anything with a timestamp) can be attached to a pair and are drawn as markers
+on that pair's focused chart - only the focused chart shows markers, not the
+small tiles. Clicking a marked bar opens a small panel with the event's
+title, time, an optional numeric value, an optional description, and an
+optional link to a remote source.
+
+Each event has a free-form `type` (e.g. `"buy"`, `"sell"`, `"news"`,
+`"earnings"`, or anything you invent). The **shape** (arrow from above,
+rectangle, or circle) and **color** for each type are configured in the
+Settings tab under "Event marker styles" - add a new type there before (or
+after) you start posting events of that type; anything unrecognized falls
+back to the "default" style so nothing is ever silently dropped.
+
+### Ingesting events
+
+Events are stored locally (SQLite) and read/written through a REST API,
+designed so a future remote feed (a news calendar API, a broker's trade
+blotter, etc.) can be added as a second read-only source later without
+changing the API - see `server/src/events/EventSource.ts`.
+
+```bash
+# Create (or, if you pass the same "id" again, update) an event.
+curl -X POST http://localhost:4173/api/events \
+  -H "Content-Type: application/json" \
+  -d '{
+    "pair": "USD/EUR",
+    "time": 1712345678,
+    "type": "buy",
+    "title": "Opened long",
+    "value": 1.0854,
+    "description": "Entered on the ECB rate hold",
+    "url": "https://example.com/my-trade-log/123"
+  }'
+
+# List events for a pair (optionally bounded by unix-seconds "from"/"to").
+curl "http://localhost:4173/api/events?pair=USD/EUR"
+
+# Delete an event by the id returned from the POST above.
+curl -X DELETE http://localhost:4173/api/events/<id>
+```
+
+`pair`, `time` (unix seconds), `type`, and `title` are required; `description`,
+`value`, `url`, and a client-supplied `id` are optional. Markers are snapped
+to the candle they fall into for the chart's current granularity, so an
+event outside the currently loaded time range (e.g. older than the loaded
+candle count, or a different granularity's bucketing) won't show up until
+you zoom/pan or widen the range to include it.
+
+**Updating vs. creating an event:** the `id` is the only thing that decides
+this - POSTing with an `id` that already exists updates that row in place;
+omitting `id` (or using a new one) always creates a new event, even if the
+`pair`/`time`/`title` look identical to one already there. If you want to
+correct or amend an event, capture the `id` from the original POST's
+response (or the `GET` listing) and send it back. There's no dedup by
+content, so re-running a test curl command without an `id` will keep
+creating new events.
+
+**Multiple events on one candle:** if more than one event snaps to the same
+candle, they're drawn as a single marker with a small number badge (e.g.
+"3") instead of overlapping markers stacked on top of each other -
+lightweight-charts doesn't visually separate multiple markers that share a
+bar and position. The marker's shape/color reflects only the first event in
+the group; click it to see every event on that candle listed in the detail
+panel, each with its own type label and color.
 
 ## Credentials
 
@@ -103,7 +176,8 @@ values, each data-source adapter's request/response parsing and pair
 inversion (mocked HTTP, no real network calls), the candle cache/service
 (including fallback-to-cache on source failure and local candle aggregation
 for sources without historical OHLC), the credentials loader (missing file ->
-empty config, never throws), the REST API routes, price formatting, and the
-dashboard store's pair-focus switching (verifying a new pair triggers a fresh
-fetch and the chart shows that pair's data, not stale data from the previous
-selection).
+empty config, never throws), the events repository/service/REST routes
+(create/update-by-id/list/delete, de-duping across sources), the REST API
+routes, price formatting, and the dashboard store's pair-focus switching
+(verifying a new pair triggers a fresh fetch and the chart shows that pair's
+data, not stale data from the previous selection).

@@ -1,7 +1,21 @@
-import type { AppSettings, PairDefinition } from "../types.js";
+import type { AppSettings, EventTypeStyle, PairDefinition } from "../types.js";
 import { loadSeedCredentials } from "./credentials.js";
 
 const seedCredentials = loadSeedCredentials();
+
+/**
+ * Default marker appearance per event type. "default" is the fallback used
+ * for any event `type` the user hasn't configured a style for, so a new/
+ * unrecognized type still renders instead of being silently dropped. All of
+ * this is editable from Settings - these are just the out-of-the-box values.
+ */
+export const DEFAULT_EVENT_STYLES: Record<string, EventTypeStyle> = {
+  buy: { label: "Buy", shape: "arrow", color: "#22c55e" },
+  sell: { label: "Sell", shape: "arrow", color: "#ef4444" },
+  news: { label: "News", shape: "circle", color: "#3b82f6" },
+  earnings: { label: "Earnings", shape: "rectangle", color: "#f59e0b" },
+  default: { label: "Event", shape: "circle", color: "#94a3b8" },
+};
 
 /**
  * Default source assignment per pair. OANDA covers forex + XAU/USD directly.
@@ -97,6 +111,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
       apiKey: seedCredentials.coinmarketcap?.apiKey ?? "",
     },
   },
+  eventStyles: DEFAULT_EVENT_STYLES,
 };
 
 export function findPairDefinition(symbol: string): PairDefinition | undefined {

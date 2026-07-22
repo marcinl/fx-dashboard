@@ -1,12 +1,8 @@
 import { useEffect, useRef } from "react";
-import {
-  createChart,
-  type IChartApi,
-  type ISeriesApi,
-  type UTCTimestamp,
-} from "lightweight-charts";
-import type { Candle, Granularity, IndicatorSeries } from "../types";
+import { createChart, type IChartApi, type ISeriesApi, type MouseEventParams, type Time, type UTCTimestamp } from "lightweight-charts";
+import type { Candle, EventTypeStyle, Granularity, IndicatorSeries, MarketEvent } from "../types";
 import { decimalsForMagnitude, formatPrice } from "./priceFormat";
+import { buildEventMarkers } from "./eventMarkers";
 
 const INDICATOR_COLORS: Record<string, string[]> = {
   ROC: ["#3b82f6"],
@@ -27,14 +23,38 @@ interface CandleChartProps {
    * fight the user's manual zoom/pan.
    */
   resetKey: string;
+  events?: MarketEvent[];
+  eventStyles?: Record<string, EventTypeStyle>;
+  /** Fired when the user clicks a bar carrying event marker(s); may be more than one event if they land on the same candle. */
+  onMarkerClick?: (events: MarketEvent[], point: { x: number; y: number }) => void;
+  /** Fired on any other click (e.g. to dismiss an open event detail panel). */
+  onBackgroundClick?: () => void;
 }
 
-export function CandleChart({ candles, indicators, granularity, height = 420, resetKey }: CandleChartProps) {
+export function CandleChart({
+  candles,
+  indicators,
+  granularity,
+  height = 420,
+  resetKey,
+  events = [],
+  eventStyles = {},
+  onMarkerClick,
+  onBackgroundClick,
+}: CandleChartProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const indicatorSeriesRef = useRef<ISeriesApi<"Line">[]>([]);
   const lastResetKeyRef = useRef<string | null>(null);
+  const eventsAtTimeRef = useRef<Map<number, MarketEvent[]>>(new Map());
+  const onMarkerClickRef = useRef(onMarkerClick);
+  const onBackgroundClickRef = useRef(onBackgroundClick);
+
+  useEffect(() => {
+    onMarkerClickRef.current = onMarkerClick;
+    onBackgroundClickRef.current = onBackgroundClick;
+  });
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -60,7 +80,18 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
     chartRef.current = chart;
     candleSeriesRef.current = candleSeries;
 
+    function handleClick(param: MouseEventParams<Time>) {
+      const matches = param.time !== undefined ? eventsAtTimeRef.current.get(param.time as number) : undefined;
+      if (matches && matches.length > 0 && param.point) {
+        onMarkerClickRef.current?.(matches, { x: param.point.x, y: param.point.y });
+      } else {
+        onBackgroundClickRef.current?.();
+      }
+    }
+    chart.subscribeClick(handleClick);
+
     return () => {
+      chart.unsubscribeClick(handleClick);
       chart.remove();
       chartRef.current = null;
       candleSeriesRef.current = null;
@@ -95,6 +126,14 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
     const referencePrice = candles.at(-1)?.close ?? candles[0]?.close ?? 1;
     const minMove = Math.pow(10, -decimalsForMagnitude(referencePrice));
     candleSeries.applyOptions({ priceFormat: { type: "custom", formatter: formatPrice, minMove } });
+
+    // Snap events to their candle bucket and group same-bucket events into a
+    // single marker (with a count badge) instead of overlapping markers -
+    // see eventMarkers.ts for why. Events outside the currently loaded range
+    // are dropped until you zoom/pan or widen the count to include them.
+    const { markers, eventsAtTime } = buildEventMarkers(events, candles, granularity, eventStyles);
+    candleSeries.setMarkers(markers);
+    eventsAtTimeRef.current = eventsAtTime;
 
     for (const series of indicatorSeriesRef.current) chart.removeSeries(series);
     indicatorSeriesRef.current = [];
@@ -180,7 +219,7 @@ export function CandleChart({ candles, indicators, granularity, height = 420, re
       lastResetKeyRef.current = resetKey;
       chart.timeScale().fitContent();
     }
-  }, [candles, indicators, granularity, resetKey]);
+  }, [candles, indicators, granularity, resetKey, events, eventStyles]);
 
   return <div ref={containerRef} style={{ width: "100%", height }} />;
 }

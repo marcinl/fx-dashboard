@@ -26,6 +26,17 @@ export function openDatabase(filename = "candles.sqlite3"): DatabaseSync {
       volume REAL NOT NULL DEFAULT 0,
       PRIMARY KEY (pair, granularity, time)
     );
+    CREATE TABLE IF NOT EXISTS events (
+      id TEXT PRIMARY KEY,
+      pair TEXT NOT NULL,
+      time INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      title TEXT NOT NULL,
+      description TEXT,
+      value REAL,
+      url TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_events_pair_time ON events (pair, time);
   `);
   return db;
 }

@@ -3,12 +3,17 @@ import request from "supertest";
 import { createApp } from "../src/app.js";
 import { openDatabase } from "../src/db/database.js";
 import { CandleRepository } from "../src/db/candleRepository.js";
+import { EventRepository } from "../src/db/eventRepository.js";
 import { CandleService } from "../src/services/candleService.js";
+import { EventService } from "../src/services/eventService.js";
+import { EventRegistry } from "../src/events/eventRegistry.js";
+import { LocalEventSource } from "../src/events/localEventSource.js";
 import { ConnectionStatusTracker } from "../src/services/connectionStatus.js";
 import type { DataSource } from "../src/sources/DataSource.js";
 import type { SourceRegistry } from "../src/sources/registry.js";
 import type { ConfigStore } from "../src/config/configStore.js";
 import type { AppSettings, Candle } from "../src/types.js";
+import { DEFAULT_EVENT_STYLES } from "../src/config/defaults.js";
 
 function fakeRegistry(sources: Record<string, DataSource>): SourceRegistry {
   return {
@@ -39,6 +44,7 @@ const baseSettings: AppSettings = {
   enabledPairs: ["USD/EUR"],
   focusedPair: "USD/EUR",
   sources: { oanda: { apiKey: "key", accountId: "acc", environment: "demo" } },
+  eventStyles: DEFAULT_EVENT_STYLES,
 };
 
 describe("API routes", () => {
@@ -66,11 +72,17 @@ describe("API routes", () => {
     const candleService = new CandleService(fakeRegistry({ oanda }), repository, status);
     const configStore = fakeConfigStore(structuredClone(baseSettings));
 
+    const eventRepository = new EventRepository(db);
+    const eventRegistry = new EventRegistry();
+    eventRegistry.register(new LocalEventSource(eventRepository));
+    const eventService = new EventService(eventRegistry, eventRepository);
+
     app = createApp({
       configStore,
       sourceRegistry: fakeRegistry({ oanda }),
       candleService,
       status,
+      eventService,
       getScheduler: () => undefined,
       serveClient: false,
     });
@@ -124,5 +136,47 @@ describe("API routes", () => {
     await request(app).get("/api/candles").query({ pair: "USD/EUR", granularity: "M5" });
     const res = await request(app).get("/api/status");
     expect(res.body).toEqual(expect.arrayContaining([expect.objectContaining({ sourceId: "oanda", ok: true })]));
+  });
+
+  it("POST /api/events creates an event and GET /api/events returns it for that pair", async () => {
+    const created = await request(app)
+      .post("/api/events")
+      .send({ pair: "USD/EUR", time: 100, type: "buy", title: "Opened long", value: 1.05 });
+    expect(created.status).toBe(201);
+    expect(created.body.id).toBeTruthy();
+    expect(created.body).toMatchObject({ pair: "USD/EUR", time: 100, type: "buy", title: "Opened long", value: 1.05 });
+
+    const listed = await request(app).get("/api/events").query({ pair: "USD/EUR" });
+    expect(listed.status).toBe(200);
+    expect(listed.body).toHaveLength(1);
+    expect(listed.body[0].id).toBe(created.body.id);
+
+    const otherPair = await request(app).get("/api/events").query({ pair: "XAU/USD" });
+    expect(otherPair.body).toEqual([]);
+  });
+
+  it("POST /api/events rejects a body missing required fields", async () => {
+    const res = await request(app).post("/api/events").send({ pair: "USD/EUR", type: "buy", title: "Missing time" });
+    expect(res.status).toBe(400);
+  });
+
+  it("GET /api/events requires a pair query parameter", async () => {
+    const res = await request(app).get("/api/events");
+    expect(res.status).toBe(400);
+  });
+
+  it("DELETE /api/events/:id removes the event, and 404s on a second delete", async () => {
+    const created = await request(app)
+      .post("/api/events")
+      .send({ pair: "USD/EUR", time: 100, type: "news", title: "To be deleted" });
+
+    const deleted = await request(app).delete(`/api/events/${created.body.id}`);
+    expect(deleted.status).toBe(204);
+
+    const again = await request(app).delete(`/api/events/${created.body.id}`);
+    expect(again.status).toBe(404);
+
+    const listed = await request(app).get("/api/events").query({ pair: "USD/EUR" });
+    expect(listed.body).toEqual([]);
   });
 });

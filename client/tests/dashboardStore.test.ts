@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api/apiClient";
 import { useDashboardStore, FOCUSED_DEFAULT_GRANULARITY } from "../src/store/dashboardStore";
-import type { CandlesResponse, PairInfo } from "../src/types";
+import type { CandlesResponse, MarketEvent, PairInfo } from "../src/types";
 
 vi.mock("../src/api/apiClient", () => ({
   fetchPairs: vi.fn(),
   fetchSettings: vi.fn(),
   fetchStatus: vi.fn(),
   fetchCandles: vi.fn(),
+  fetchEvents: vi.fn(),
   updateSettings: vi.fn(),
   refreshPair: vi.fn(),
 }));
@@ -46,6 +47,7 @@ function resetStore() {
     granularity: FOCUSED_DEFAULT_GRANULARITY,
     candlesByPair: {},
     lastTickByPair: {},
+    eventsByPair: {},
     loading: true,
     loadError: undefined,
     socket: null,
@@ -63,8 +65,10 @@ describe("dashboardStore", () => {
       enabledPairs: ["USD/EUR", "USD/AUD"],
       focusedPair: "USD/EUR",
       sources: {},
+      eventStyles: {},
     });
     vi.mocked(api.fetchStatus).mockResolvedValue([]);
+    vi.mocked(api.fetchEvents).mockResolvedValue([]);
   });
 
   it("loads pairs/settings on init and fetches candles for every enabled pair", async () => {
@@ -127,5 +131,20 @@ describe("dashboardStore", () => {
     const state = useDashboardStore.getState();
     expect(state.candlesByPair["USD/EUR"].candles[0].close).toBe(1.11);
     expect(state.candlesByPair["USD/AUD"].candles[0].close).toBe(1.55);
+  });
+
+  it("fetches events for the focused pair only, keyed by pair", async () => {
+    vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+    const eurEvent: MarketEvent = { id: "1", pair: "USD/EUR", time: 1, type: "buy", title: "EUR event" };
+    const audEvent: MarketEvent = { id: "2", pair: "USD/AUD", time: 1, type: "sell", title: "AUD event" };
+    vi.mocked(api.fetchEvents).mockImplementation(async (pair) => (pair === "USD/EUR" ? [eurEvent] : [audEvent]));
+
+    await useDashboardStore.getState().init();
+    expect(useDashboardStore.getState().eventsByPair["USD/EUR"]).toEqual([eurEvent]);
+
+    useDashboardStore.getState().setFocusedPair("USD/AUD");
+    await vi.waitFor(() => {
+      expect(useDashboardStore.getState().eventsByPair["USD/AUD"]).toEqual([audEvent]);
+    });
   });
 });

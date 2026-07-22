@@ -92,13 +92,53 @@ export interface DataSourceCredentials {
   baseUrl?: string;
 }
 
+/** Visual style for a marker: mirrors lightweight-charts' own marker vocabulary. */
+export type MarkerShape = "arrow" | "rectangle" | "circle";
+
+export interface EventTypeStyle {
+  label: string;
+  shape: MarkerShape;
+  color: string;
+}
+
 export interface AppSettings {
   refreshIntervalSeconds: number;
   enabledPairs: string[];
   focusedPair: string;
   sources: Record<string, DataSourceCredentials>;
+  /** Marker appearance per event `type` key; "default" is the fallback for unrecognized types. */
+  eventStyles: Record<string, EventTypeStyle>;
 }
 
 export type IndicatorId = "ROC" | "WILLIAMS_R" | "RSI" | "STDDEV";
 
 export type IndicatorPlacement = "off" | "overlay" | "pane";
+
+/**
+ * A point-in-time event attached to a pair (a trade, a news release, etc.),
+ * shown as a marker on that pair's candlestick chart. `type` is a free-form
+ * string keyed into AppSettings.eventStyles for its shape/color; unrecognized
+ * types fall back to the "default" style so nothing is ever silently dropped.
+ */
+export interface MarketEvent {
+  id: string;
+  pair: string;
+  /** Unix seconds - the point in time the event is attached to. */
+  time: number;
+  type: string;
+  title: string;
+  description?: string;
+  value?: number;
+  url?: string;
+}
+
+export interface EventInput {
+  id?: string;
+  pair: string;
+  time: number;
+  type: string;
+  title: string;
+  description?: string;
+  value?: number;
+  url?: string;
+}

@@ -5,7 +5,11 @@ import { ConfigStore } from "./config/configStore.js";
 import { SourceRegistry } from "./sources/registry.js";
 import { openDatabase } from "./db/database.js";
 import { CandleRepository } from "./db/candleRepository.js";
+import { EventRepository } from "./db/eventRepository.js";
 import { CandleService } from "./services/candleService.js";
+import { EventService } from "./services/eventService.js";
+import { EventRegistry } from "./events/eventRegistry.js";
+import { LocalEventSource } from "./events/localEventSource.js";
 import { ConnectionStatusTracker } from "./services/connectionStatus.js";
 import { RefreshScheduler } from "./services/refreshScheduler.js";
 import { WsHub } from "./ws/wsHub.js";
@@ -17,6 +21,11 @@ const repository = new CandleRepository(db);
 const status = new ConnectionStatusTracker();
 const candleService = new CandleService(sourceRegistry, repository, status);
 
+const eventRepository = new EventRepository(db);
+const eventRegistry = new EventRegistry();
+eventRegistry.register(new LocalEventSource(eventRepository));
+const eventService = new EventService(eventRegistry, eventRepository);
+
 let scheduler: RefreshScheduler | undefined;
 
 const app = createApp({
@@ -24,6 +33,7 @@ const app = createApp({
   sourceRegistry,
   candleService,
   status,
+  eventService,
   getScheduler: () => scheduler,
   serveClient: true,
 });

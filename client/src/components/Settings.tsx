@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useDashboardStore } from "../store/dashboardStore";
-import type { AppSettings, DataSourceCredentials } from "../types";
+import { MARKER_SHAPE_LABELS } from "../types";
+import type { AppSettings, DataSourceCredentials, EventTypeStyle, MarkerShape } from "../types";
 
 const SOURCE_LABELS: Record<string, string> = {
   oanda: "OANDA (forex + XAU/USD)",
@@ -15,6 +16,9 @@ export function Settings() {
 
   const [form, setForm] = useState<AppSettings | null>(null);
   const [saved, setSaved] = useState(false);
+  const [newEventType, setNewEventType] = useState("");
+  const [newEventShape, setNewEventShape] = useState<MarkerShape>("circle");
+  const [newEventColor, setNewEventColor] = useState("#94a3b8");
 
   useEffect(() => {
     if (settings) setForm(settings);
@@ -40,6 +44,38 @@ export function Settings() {
         sources: { ...prev.sources, [sourceId]: { ...prev.sources[sourceId], ...patch } },
       };
     });
+  }
+
+  function updateEventStyle(type: string, patch: Partial<EventTypeStyle>) {
+    setForm((prev) => {
+      if (!prev) return prev;
+      return { ...prev, eventStyles: { ...prev.eventStyles, [type]: { ...prev.eventStyles[type], ...patch } } };
+    });
+  }
+
+  function removeEventType(type: string) {
+    setForm((prev) => {
+      if (!prev) return prev;
+      const eventStyles = { ...prev.eventStyles };
+      delete eventStyles[type];
+      return { ...prev, eventStyles };
+    });
+  }
+
+  function addEventType() {
+    const type = newEventType.trim();
+    if (!type || form?.eventStyles[type]) return;
+    setForm((prev) =>
+      prev
+        ? {
+            ...prev,
+            eventStyles: { ...prev.eventStyles, [type]: { label: type, shape: newEventShape, color: newEventColor } },
+          }
+        : prev,
+    );
+    setNewEventType("");
+    setNewEventShape("circle");
+    setNewEventColor("#94a3b8");
   }
 
   async function handleSave() {
@@ -82,6 +118,57 @@ export function Settings() {
           />
           seconds (default 10)
         </label>
+      </section>
+
+      <section>
+        <h3>Event marker styles</h3>
+        <p className="settings-hint">
+          Controls how events posted through the events API are drawn on the focused chart (shape and color) and
+          the label shown when you click one. "default" is used for any event type not listed here.
+        </p>
+        <div className="event-style-table">
+          {Object.entries(form.eventStyles).map(([type, style]) => (
+            <div key={type} className="event-style-row">
+              <span className="event-style-type">{type}</span>
+              <input
+                type="text"
+                className="event-style-label"
+                value={style.label}
+                onChange={(e) => updateEventStyle(type, { label: e.target.value })}
+              />
+              <select value={style.shape} onChange={(e) => updateEventStyle(type, { shape: e.target.value as MarkerShape })}>
+                {(Object.keys(MARKER_SHAPE_LABELS) as MarkerShape[]).map((shape) => (
+                  <option key={shape} value={shape}>
+                    {MARKER_SHAPE_LABELS[shape]}
+                  </option>
+                ))}
+              </select>
+              <input type="color" value={style.color} onChange={(e) => updateEventStyle(type, { color: e.target.value })} />
+              <button className="chip" onClick={() => removeEventType(type)}>
+                Remove
+              </button>
+            </div>
+          ))}
+          <div className="event-style-row event-style-add">
+            <input
+              type="text"
+              placeholder="New event type, e.g. earnings-miss"
+              value={newEventType}
+              onChange={(e) => setNewEventType(e.target.value)}
+            />
+            <select value={newEventShape} onChange={(e) => setNewEventShape(e.target.value as MarkerShape)}>
+              {(Object.keys(MARKER_SHAPE_LABELS) as MarkerShape[]).map((shape) => (
+                <option key={shape} value={shape}>
+                  {MARKER_SHAPE_LABELS[shape]}
+                </option>
+              ))}
+            </select>
+            <input type="color" value={newEventColor} onChange={(e) => setNewEventColor(e.target.value)} />
+            <button className="chip" onClick={addEventType}>
+              Add type
+            </button>
+          </div>
+        </div>
       </section>
 
       <section>

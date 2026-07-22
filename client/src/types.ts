@@ -15,6 +15,20 @@ export const GRANULARITY_LABELS: Record<Granularity, string> = {
   M: "1M (monthly - zoom out for annual view)",
 };
 
+/** Duration of one candle, in seconds, per granularity - used to snap event timestamps to a bar. */
+export const GRANULARITY_SECONDS: Record<Granularity, number> = {
+  S10: 10,
+  M1: 60,
+  M5: 5 * 60,
+  M15: 15 * 60,
+  M30: 30 * 60,
+  H1: 60 * 60,
+  H4: 4 * 60 * 60,
+  D: 24 * 60 * 60,
+  W: 7 * 24 * 60 * 60,
+  M: 30 * 24 * 60 * 60,
+};
+
 export interface Candle {
   time: number;
   open: number;
@@ -66,11 +80,43 @@ export interface DataSourceCredentials {
   baseUrl?: string;
 }
 
+/** Visual style for a marker: mirrors lightweight-charts' own marker vocabulary. */
+export type MarkerShape = "arrow" | "rectangle" | "circle";
+
+export interface EventTypeStyle {
+  label: string;
+  shape: MarkerShape;
+  color: string;
+}
+
+export const MARKER_SHAPE_LABELS: Record<MarkerShape, string> = {
+  arrow: "Arrow (from above)",
+  rectangle: "Rectangle",
+  circle: "Circle",
+};
+
 export interface AppSettings {
   refreshIntervalSeconds: number;
   enabledPairs: string[];
   focusedPair: string;
   sources: Record<string, DataSourceCredentials>;
+  /** Marker appearance per event `type` key; "default" is the fallback for unrecognized types. */
+  eventStyles: Record<string, EventTypeStyle>;
+}
+
+/**
+ * A point-in-time event attached to a pair (a trade, a news release, etc.),
+ * shown as a marker on that pair's candlestick chart.
+ */
+export interface MarketEvent {
+  id: string;
+  pair: string;
+  time: number;
+  type: string;
+  title: string;
+  description?: string;
+  value?: number;
+  url?: string;
 }
 
 export interface SourceConnectionStatus {

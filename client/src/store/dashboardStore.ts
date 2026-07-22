@@ -5,6 +5,7 @@ import type {
   Granularity,
   IndicatorId,
   IndicatorPlacement,
+  MarketEvent,
   PairInfo,
   PriceTick,
   SourceConnectionStatus,
@@ -35,6 +36,8 @@ interface DashboardState {
   indicatorPlacements: IndicatorPlacements;
   candlesByPair: Record<string, CandlesResponse>;
   lastTickByPair: Record<string, PriceTick>;
+  /** Only ever populated for the focused pair (see FocusedChart) - tiles don't render markers. */
+  eventsByPair: Record<string, MarketEvent[]>;
   loading: boolean;
   loadError: string | undefined;
   socket: DashboardSocket | null;
@@ -60,6 +63,7 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   indicatorPlacements: DEFAULT_INDICATOR_PLACEMENTS,
   candlesByPair: {},
   lastTickByPair: {},
+  eventsByPair: {},
   loading: true,
   loadError: undefined,
   socket: null,
@@ -129,6 +133,13 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       set((state) => ({ candlesByPair: { ...state.candlesByPair, [focusedPair]: data } }));
     } catch {
       // status banner is driven by /api/status + WS; nothing else to do here
+    }
+
+    try {
+      const events = await api.fetchEvents(focusedPair);
+      set((state) => ({ eventsByPair: { ...state.eventsByPair, [focusedPair]: events } }));
+    } catch {
+      // non-critical: chart just renders without markers
     }
   },
 

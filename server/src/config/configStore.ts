@@ -22,6 +22,11 @@ function mergeSettings(base: AppSettings, override: Partial<AppSettings>): AppSe
     enabledPairs: override.enabledPairs ?? base.enabledPairs,
     focusedPair: override.focusedPair ?? base.focusedPair,
     sources,
+    // Full replace (like enabledPairs), not a per-key merge: the Settings UI
+    // always submits its complete map, and a plain merge would make removing
+    // a custom event type impossible (a key missing from the patch would
+    // just be left alone forever instead of being deleted).
+    eventStyles: override.eventStyles ?? base.eventStyles,
   };
 }
 

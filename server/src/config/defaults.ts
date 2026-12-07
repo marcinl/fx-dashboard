@@ -69,6 +69,7 @@ export const PAIR_DEFINITIONS: PairDefinition[] = [
     assetClass: "crypto",
     sourceId: "bitstamp",
     sourceSymbol: "BTC",
+    sourceAssetId: "1",
     invert: false,
   },
   {
@@ -78,6 +79,7 @@ export const PAIR_DEFINITIONS: PairDefinition[] = [
     assetClass: "crypto",
     sourceId: "bitstamp",
     sourceSymbol: "ETH",
+    sourceAssetId: "1027",
     invert: false,
   },
   {

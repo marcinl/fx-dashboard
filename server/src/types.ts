@@ -59,6 +59,8 @@ export interface PairDefinition {
   sourceId: string;
   /** Instrument/symbol as understood by the source. */
   sourceSymbol: string;
+  /** Numeric asset id as understood by the source, for sources that prefer ids over symbols (CoinMarketCap). */
+  sourceAssetId?: string;
   /** True if the source quotes quote/base and we must invert to get base/quote. */
   invert: boolean;
 }

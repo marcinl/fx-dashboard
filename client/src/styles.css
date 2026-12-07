@@ -458,6 +458,35 @@ main {
   font-size: 13px;
 }
 
+.forecast-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.forecast-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.forecast-message {
+  color: #e8c76a;
+  font-size: 0.85rem;
+}
+
+.forecast-legend {
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.forecast-error {
+  color: #ef4444;
+}
+
 .settings-error {
   color: #ef4444;
   font-size: 13px;

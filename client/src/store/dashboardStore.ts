@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type {
   AppSettings,
   CandlesResponse,
+  ForecastResponse,
   Granularity,
   IndicatorId,
   IndicatorPlacement,
@@ -12,6 +13,7 @@ import type {
 } from "../types";
 import * as api from "../api/apiClient";
 import { DashboardSocket } from "../api/wsClient";
+import { loadForecastPrefs, saveForecastPrefs } from "./forecastPrefs";
 
 export const TILE_GRANULARITY: Granularity = "H1";
 export const FOCUSED_DEFAULT_GRANULARITY: Granularity = "M15";
@@ -38,6 +40,13 @@ interface DashboardState {
   lastTickByPair: Record<string, PriceTick>;
   /** Only ever populated for the focused pair (see FocusedChart) - tiles don't render markers. */
   eventsByPair: Record<string, MarketEvent[]>;
+  /** Forecast overlay is opt-in: it is the slow call, so it is not refreshed by polling. */
+  forecastEnabled: boolean;
+  forecastHorizon: number;
+  /** Forecast for the focused pair/granularity only; cleared whenever that view changes. */
+  forecast: ForecastResponse | undefined;
+  forecastLoading: boolean;
+  forecastError: string | undefined;
   loading: boolean;
   loadError: string | undefined;
   socket: DashboardSocket | null;
@@ -46,6 +55,9 @@ interface DashboardState {
   setFocusedPair(symbol: string): void;
   setGranularity(g: Granularity): void;
   setIndicatorPlacement(id: IndicatorId, placement: IndicatorPlacement): void;
+  setForecastEnabled(enabled: boolean): void;
+  setForecastHorizon(horizon: number): void;
+  refreshForecast(): Promise<void>;
   refreshFocused(): Promise<void>;
   refreshTile(symbol: string): Promise<void>;
   refreshAllVisible(): Promise<void>;
@@ -54,6 +66,8 @@ interface DashboardState {
   saveSettings(patch: Partial<AppSettings>): Promise<void>;
   statusForPair(pair: PairInfo | undefined): SourceConnectionStatus | undefined;
 }
+
+const savedForecastPrefs = loadForecastPrefs();
 
 export const useDashboardStore = create<DashboardState>((set, get) => ({
   pairs: [],
@@ -65,6 +79,11 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   candlesByPair: {},
   lastTickByPair: {},
   eventsByPair: {},
+  forecastEnabled: savedForecastPrefs.enabled,
+  forecastHorizon: savedForecastPrefs.horizon,
+  forecast: undefined,
+  forecastLoading: false,
+  forecastError: undefined,
   loading: true,
   loadError: undefined,
   socket: null,
@@ -99,6 +118,8 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       socket.connect();
       set({ socket });
 
+      // A remembered "on" toggle needs its first fetch; it is not awaited so a slow model never delays the charts.
+      void get().refreshForecast();
       await get().refreshAllVisible();
     } catch (err) {
       set({ loading: false, loadError: (err as Error).message });
@@ -106,13 +127,55 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   },
 
   setFocusedPair(symbol) {
-    set({ focusedPair: symbol });
+    set({ focusedPair: symbol, forecast: undefined, forecastError: undefined });
     void get().refreshFocused();
+    void get().refreshForecast();
   },
 
   setGranularity(g) {
-    set({ granularity: g });
+    set({ granularity: g, forecast: undefined, forecastError: undefined });
     void get().refreshFocused();
+    void get().refreshForecast();
+  },
+
+  setForecastEnabled(enabled) {
+    set({ forecastEnabled: enabled, forecast: undefined, forecastError: undefined });
+    saveForecastPrefs({ enabled, horizon: get().forecastHorizon });
+    void get().refreshForecast();
+  },
+
+  setForecastHorizon(horizon) {
+    set({ forecastHorizon: horizon, forecast: undefined, forecastError: undefined });
+    saveForecastPrefs({ enabled: get().forecastEnabled, horizon });
+    void get().refreshForecast();
+  },
+
+  async refreshForecast() {
+    const { forecastEnabled, focusedPair, granularity, forecastHorizon } = get();
+    if (!forecastEnabled) {
+      set({ forecastLoading: false });
+      return;
+    }
+    set({ forecastLoading: true });
+    try {
+      const data = await api.fetchForecast(focusedPair, granularity, forecastHorizon);
+      const current = get();
+      // Drop the response if the user changed view while the (slow) request was in flight.
+      if (
+        current.focusedPair !== focusedPair ||
+        current.granularity !== granularity ||
+        current.forecastHorizon !== forecastHorizon ||
+        !current.forecastEnabled
+      ) {
+        return;
+      }
+      set({ forecast: data, forecastError: undefined, forecastLoading: false });
+    } catch (err) {
+      const current = get();
+      if (current.focusedPair === focusedPair && current.granularity === granularity) {
+        set({ forecast: undefined, forecastError: (err as Error).message, forecastLoading: false });
+      }
+    }
   },
 
   setIndicatorPlacement(id, placement) {

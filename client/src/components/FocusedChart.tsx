@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDashboardStore } from "../store/dashboardStore";
 import { CandleChart } from "../charts/CandleChart";
 import { ErrorBanner } from "./ErrorBanner";
+import { ForecastMessage } from "./ForecastControls";
 import { granularityShortLabel } from "./GranularityControls";
 import { BuySellPanel } from "./BuySellPanel";
 import { EventDetailPanel } from "./EventDetailPanel";
@@ -19,6 +20,10 @@ export function FocusedChart() {
   const eventsByPair = useDashboardStore((s) => s.eventsByPair);
   const settings = useDashboardStore((s) => s.settings);
   const statusForPair = useDashboardStore((s) => s.statusForPair);
+  const forecastEnabled = useDashboardStore((s) => s.forecastEnabled);
+  const forecast = useDashboardStore((s) => s.forecast);
+  const forecastLoading = useDashboardStore((s) => s.forecastLoading);
+  const forecastError = useDashboardStore((s) => s.forecastError);
 
   const pair = pairs.find((p) => p.symbol === focusedPair);
   const data = candlesByPair[focusedPair];
@@ -60,6 +65,7 @@ export function FocusedChart() {
           granularity={granularity}
           height={380}
           resetKey={`${focusedPair}:${granularity}`}
+          forecast={forecastEnabled ? forecast : undefined}
           events={events}
           eventStyles={eventStyles}
           onMarkerClick={handleMarkerClick}
@@ -75,6 +81,7 @@ export function FocusedChart() {
           />
         )}
       </div>
+      {forecastEnabled && <ForecastMessage loading={forecastLoading} forecast={forecast} error={forecastError} />}
     </section>
   );
 }

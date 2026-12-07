@@ -8,11 +8,13 @@ import type { CandleService } from "./services/candleService.js";
 import type { ConnectionStatusTracker } from "./services/connectionStatus.js";
 import type { RefreshScheduler } from "./services/refreshScheduler.js";
 import type { EventService } from "./services/eventService.js";
+import type { ForecastService } from "./services/forecastService.js";
 import { pairsRoutes } from "./routes/pairsRoutes.js";
 import { candleRoutes } from "./routes/candleRoutes.js";
 import { settingsRoutes } from "./routes/settingsRoutes.js";
 import { statusRoutes, refreshRoutes } from "./routes/statusRoutes.js";
 import { eventRoutes } from "./routes/eventRoutes.js";
+import { forecastRoutes } from "./routes/forecastRoutes.js";
 
 export interface AppDependencies {
   configStore: ConfigStore;
@@ -20,6 +22,7 @@ export interface AppDependencies {
   candleService: CandleService;
   status: ConnectionStatusTracker;
   eventService: EventService;
+  forecastService: ForecastService;
   /** Lazy accessor so the app can be created before the scheduler exists (it needs the HTTP server, which needs the app). */
   getScheduler: () => RefreshScheduler | undefined;
   /** Serve the built client SPA (skipped in tests / dev, where Vite serves it). */
@@ -39,6 +42,7 @@ export function createApp(deps: AppDependencies): Express {
   app.use("/api/status", statusRoutes(deps.status));
   app.use("/api/refresh", refreshRoutes(deps.candleService, deps.configStore));
   app.use("/api/events", eventRoutes(deps.eventService));
+  app.use("/api/forecast", forecastRoutes(deps.forecastService));
 
   if (deps.serveClient) {
     const clientDir = path.resolve(__dirname, "../client");

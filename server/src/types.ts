@@ -146,3 +146,32 @@ export interface EventInput {
   value?: number;
   url?: string;
 }
+
+export interface ForecastPoint {
+  /** Unix seconds - the start of the future candle this step maps to. */
+  time: number;
+  median: number;
+  /** Lower / upper edge of the central prediction band (p10 / p90). */
+  lower: number;
+  upper: number;
+  /** Edges of the narrower central band (p25 / p75). */
+  innerLower: number;
+  innerUpper: number;
+}
+
+export type ForecastResponse =
+  | {
+      status: "ok";
+      pair: string;
+      granularity: Granularity;
+      model: string;
+      points: ForecastPoint[];
+    }
+  | {
+      status: "insufficient_data";
+      pair: string;
+      granularity: Granularity;
+      /** Candles available vs. the minimum needed for a meaningful forecast. */
+      have: number;
+      need: number;
+    };

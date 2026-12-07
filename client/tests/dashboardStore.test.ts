@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../src/api/apiClient";
 import { useDashboardStore, FOCUSED_DEFAULT_GRANULARITY } from "../src/store/dashboardStore";
-import type { CandlesResponse, MarketEvent, PairInfo } from "../src/types";
+import type { CandlesResponse, ForecastResponse, MarketEvent, PairInfo } from "../src/types";
 
 vi.mock("../src/api/apiClient", () => ({
   fetchPairs: vi.fn(),
@@ -9,6 +9,7 @@ vi.mock("../src/api/apiClient", () => ({
   fetchStatus: vi.fn(),
   fetchCandles: vi.fn(),
   fetchEvents: vi.fn(),
+  fetchForecast: vi.fn(),
   updateSettings: vi.fn(),
   refreshPair: vi.fn(),
 }));
@@ -48,6 +49,11 @@ function resetStore() {
     candlesByPair: {},
     lastTickByPair: {},
     eventsByPair: {},
+    forecastEnabled: false,
+    forecastHorizon: 30,
+    forecast: undefined,
+    forecastLoading: false,
+    forecastError: undefined,
     loading: true,
     loadError: undefined,
     socket: null,
@@ -145,6 +151,71 @@ describe("dashboardStore", () => {
     useDashboardStore.getState().setFocusedPair("USD/AUD");
     await vi.waitFor(() => {
       expect(useDashboardStore.getState().eventsByPair["USD/AUD"]).toEqual([audEvent]);
+    });
+  });
+
+  describe("forecast", () => {
+    const okForecast = (pair: string): ForecastResponse => ({
+      status: "ok",
+      pair,
+      granularity: FOCUSED_DEFAULT_GRANULARITY,
+      model: "m",
+      points: [{ time: 2, median: 1, lower: 0.9, upper: 1.1, innerLower: 0.95, innerUpper: 1.05 }],
+    });
+
+    it("does not call the forecast API while disabled", async () => {
+      vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+      await useDashboardStore.getState().init();
+      useDashboardStore.getState().setFocusedPair("USD/AUD");
+      expect(api.fetchForecast).not.toHaveBeenCalled();
+    });
+
+    it("fetches when enabled and refetches (clearing the old one) when the pair changes", async () => {
+      vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+      vi.mocked(api.fetchForecast).mockImplementation(async (pair) => okForecast(pair));
+      await useDashboardStore.getState().init();
+
+      useDashboardStore.getState().setForecastEnabled(true);
+      await vi.waitFor(() => expect(useDashboardStore.getState().forecast?.pair).toBe("USD/EUR"));
+
+      useDashboardStore.getState().setFocusedPair("USD/AUD");
+      expect(useDashboardStore.getState().forecast).toBeUndefined();
+      await vi.waitFor(() => expect(useDashboardStore.getState().forecast?.pair).toBe("USD/AUD"));
+      expect(api.fetchForecast).toHaveBeenLastCalledWith("USD/AUD", FOCUSED_DEFAULT_GRANULARITY, 30);
+    });
+
+    it("keeps the insufficient_data status so the UI can explain it", async () => {
+      vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+      vi.mocked(api.fetchForecast).mockResolvedValue({
+        status: "insufficient_data",
+        pair: "USD/EUR",
+        granularity: FOCUSED_DEFAULT_GRANULARITY,
+        have: 12,
+        need: 240,
+      });
+      await useDashboardStore.getState().init();
+      useDashboardStore.getState().setForecastEnabled(true);
+      await vi.waitFor(() => expect(useDashboardStore.getState().forecast?.status).toBe("insufficient_data"));
+    });
+
+    it("surfaces an error and ignores a response that arrives after the view changed", async () => {
+      vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+      let resolveSlow: (f: ForecastResponse) => void = () => {};
+      vi.mocked(api.fetchForecast).mockImplementationOnce(
+        () => new Promise<ForecastResponse>((resolve) => (resolveSlow = resolve)),
+      );
+      await useDashboardStore.getState().init();
+
+      useDashboardStore.getState().setForecastEnabled(true); // slow EUR request pending
+      vi.mocked(api.fetchForecast).mockRejectedValueOnce(new Error("Forecast service is not reachable"));
+      useDashboardStore.getState().setFocusedPair("USD/AUD");
+      await vi.waitFor(() =>
+        expect(useDashboardStore.getState().forecastError).toBe("Forecast service is not reachable"),
+      );
+
+      resolveSlow(okForecast("USD/EUR"));
+      await Promise.resolve();
+      expect(useDashboardStore.getState().forecast).toBeUndefined();
     });
   });
 });

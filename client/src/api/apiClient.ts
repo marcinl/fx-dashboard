@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   CandlesResponse,
+  ForecastResponse,
   Granularity,
   IndicatorId,
   IndicatorPlacement,
@@ -67,4 +68,9 @@ export function fetchEvents(pair: string, from?: number, to?: number): Promise<M
   if (from !== undefined) params.set("from", String(from));
   if (to !== undefined) params.set("to", String(to));
   return request(`/api/events?${params.toString()}`);
+}
+
+export function fetchForecast(pair: string, granularity: Granularity, horizon: number): Promise<ForecastResponse> {
+  const params = new URLSearchParams({ pair, granularity, horizon: String(horizon) });
+  return request(`/api/forecast?${params.toString()}`);
 }

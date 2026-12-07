@@ -136,3 +136,17 @@ export interface PriceTick {
   ask: number;
   time: number;
 }
+
+export interface ForecastPoint {
+  time: number;
+  median: number;
+  lower: number;
+  upper: number;
+  /** Edges of the narrower central band (p25 / p75). */
+  innerLower: number;
+  innerUpper: number;
+}
+
+export type ForecastResponse =
+  | { status: "ok"; pair: string; granularity: Granularity; model: string; points: ForecastPoint[] }
+  | { status: "insufficient_data"; pair: string; granularity: Granularity; have: number; need: number };

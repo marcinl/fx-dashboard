@@ -8,6 +8,8 @@ import { CandleRepository } from "./db/candleRepository.js";
 import { EventRepository } from "./db/eventRepository.js";
 import { CandleService } from "./services/candleService.js";
 import { EventService } from "./services/eventService.js";
+import { ForecastService } from "./services/forecastService.js";
+import { HttpForecastClient } from "./services/forecastClient.js";
 import { EventRegistry } from "./events/eventRegistry.js";
 import { LocalEventSource } from "./events/localEventSource.js";
 import { ConnectionStatusTracker } from "./services/connectionStatus.js";
@@ -26,6 +28,8 @@ const eventRegistry = new EventRegistry();
 eventRegistry.register(new LocalEventSource(eventRepository));
 const eventService = new EventService(eventRegistry, eventRepository);
 
+const forecastService = new ForecastService(candleService, new HttpForecastClient());
+
 let scheduler: RefreshScheduler | undefined;
 
 const app = createApp({
@@ -34,6 +38,7 @@ const app = createApp({
   candleService,
   status,
   eventService,
+  forecastService,
   getScheduler: () => scheduler,
   serveClient: true,
 });

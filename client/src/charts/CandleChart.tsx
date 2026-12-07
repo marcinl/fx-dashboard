@@ -1,8 +1,16 @@
 import { useEffect, useRef } from "react";
-import { createChart, type IChartApi, type ISeriesApi, type MouseEventParams, type Time, type UTCTimestamp } from "lightweight-charts";
-import type { Candle, EventTypeStyle, Granularity, IndicatorSeries, MarketEvent } from "../types";
+import { createChart, LineStyle, type IChartApi, type ISeriesApi, type MouseEventParams, type Time, type UTCTimestamp } from "lightweight-charts";
+import type { Candle, EventTypeStyle, ForecastResponse, Granularity, IndicatorSeries, MarketEvent } from "../types";
 import { decimalsForMagnitude, formatPrice } from "./priceFormat";
 import { buildEventMarkers } from "./eventMarkers";
+import { BandFill } from "./bandFill";
+import {
+  buildForecastOverlay,
+  FORECAST_BACKGROUND_COLOR,
+  FORECAST_BAND_COLOR,
+  FORECAST_INNER_FILL_COLOR,
+  FORECAST_MEDIAN_COLOR,
+} from "./forecastOverlay";
 
 const INDICATOR_COLORS: Record<string, string[]> = {
   ROC: ["#3b82f6"],
@@ -23,6 +31,8 @@ interface CandleChartProps {
    * fight the user's manual zoom/pan.
    */
   resetKey: string;
+  /** Optional forecast overlay; only drawn when its status is "ok". */
+  forecast?: ForecastResponse;
   events?: MarketEvent[];
   eventStyles?: Record<string, EventTypeStyle>;
   /** Fired when the user clicks a bar carrying event marker(s); may be more than one event if they land on the same candle. */
@@ -37,6 +47,7 @@ export function CandleChart({
   granularity,
   height = 420,
   resetKey,
+  forecast,
   events = [],
   eventStyles = {},
   onMarkerClick,
@@ -46,7 +57,9 @@ export function CandleChart({
   const chartRef = useRef<IChartApi | null>(null);
   const candleSeriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const indicatorSeriesRef = useRef<ISeriesApi<"Line">[]>([]);
+  const forecastSeriesRef = useRef<Array<ISeriesApi<"Line"> | ISeriesApi<"Area">>>([]);
   const lastResetKeyRef = useRef<string | null>(null);
+  const lastForecastKeyRef = useRef<string | null>(null);
   const eventsAtTimeRef = useRef<Map<number, MarketEvent[]>>(new Map());
   const onMarkerClickRef = useRef(onMarkerClick);
   const onBackgroundClickRef = useRef(onBackgroundClick);
@@ -96,7 +109,9 @@ export function CandleChart({
       chartRef.current = null;
       candleSeriesRef.current = null;
       indicatorSeriesRef.current = [];
+      forecastSeriesRef.current = [];
       lastResetKeyRef.current = null;
+      lastForecastKeyRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -215,11 +230,66 @@ export function CandleChart({
       });
     });
 
-    if (lastResetKeyRef.current !== resetKey) {
+    for (const series of forecastSeriesRef.current) chart.removeSeries(series);
+    forecastSeriesRef.current = [];
+    const overlay = buildForecastOverlay(candles, forecast);
+    if (overlay) {
+      // lightweight-charts v4 has no shaded-region primitive, so the golden
+      // background is a full-height area series (a histogram leaves visible
+      // gaps between bars) on its own hidden 0..1 price scale.
+      const background = chart.addAreaSeries({
+        topColor: FORECAST_BACKGROUND_COLOR,
+        bottomColor: FORECAST_BACKGROUND_COLOR,
+        lineVisible: false,
+        priceScaleId: "forecast-background",
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+        autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 1 } }),
+      });
+      background.priceScale().applyOptions({ scaleMargins: { top: 0, bottom: 0 }, visible: false });
+      background.setData(overlay.background.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+      forecastSeriesRef.current.push(background);
+
+      const addLine = (
+        data: Array<{ time: number; value: number }>,
+        color: string,
+        lineStyle: LineStyle,
+        title: string,
+        lineWidth: 1 | 2 = 2,
+      ) => {
+        const series = chart.addLineSeries({
+          color,
+          lineWidth,
+          lineStyle,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          title,
+          priceFormat: { type: "custom", formatter: formatPrice, minMove },
+        });
+        series.setData(data.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        forecastSeriesRef.current.push(series);
+        return series;
+      };
+      addLine(overlay.upper, FORECAST_BAND_COLOR, LineStyle.Dashed, "80% high", 1);
+      addLine(overlay.lower, FORECAST_BAND_COLOR, LineStyle.Dashed, "80% low", 1);
+      const median = addLine(overlay.median, FORECAST_MEDIAN_COLOR, LineStyle.Solid, "Forecast");
+      // Removed together with the median series on the next redraw.
+      median.attachPrimitive(new BandFill(overlay.innerUpper, overlay.innerLower, FORECAST_INNER_FILL_COLOR));
+    }
+
+    // Refit once when a forecast first appears (or its horizon changes) so the
+    // new future region is on screen; plain polling refreshes leave zoom alone.
+    const forecastKey = overlay ? `${resetKey}:${overlay.background.length}` : null;
+    const forecastChanged = forecastKey !== null && forecastKey !== lastForecastKeyRef.current;
+    lastForecastKeyRef.current = forecastKey;
+
+    if (lastResetKeyRef.current !== resetKey || forecastChanged) {
       lastResetKeyRef.current = resetKey;
       chart.timeScale().fitContent();
     }
-  }, [candles, indicators, granularity, resetKey, events, eventStyles]);
+  }, [candles, indicators, granularity, resetKey, forecast, events, eventStyles]);
 
   return <div ref={containerRef} style={{ width: "100%", height }} />;
 }

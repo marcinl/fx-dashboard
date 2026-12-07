@@ -6,6 +6,7 @@ import { CandleRepository } from "../src/db/candleRepository.js";
 import { EventRepository } from "../src/db/eventRepository.js";
 import { CandleService } from "../src/services/candleService.js";
 import { EventService } from "../src/services/eventService.js";
+import { ForecastService } from "../src/services/forecastService.js";
 import { EventRegistry } from "../src/events/eventRegistry.js";
 import { LocalEventSource } from "../src/events/localEventSource.js";
 import { ConnectionStatusTracker } from "../src/services/connectionStatus.js";
@@ -83,6 +84,11 @@ describe("API routes", () => {
       candleService,
       status,
       eventService,
+      forecastService: new ForecastService(candleService, {
+        forecast: async () => {
+          throw new Error("not used in api tests");
+        },
+      }),
       getScheduler: () => undefined,
       serveClient: false,
     });

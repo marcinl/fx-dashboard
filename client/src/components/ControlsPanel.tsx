@@ -3,6 +3,7 @@ import { useDashboardStore } from "../store/dashboardStore";
 import { loadControlsOpen, saveControlsOpen } from "../store/controlsPanelPrefs";
 import { GranularityControls } from "./GranularityControls";
 import { IndicatorControls } from "./IndicatorControls";
+import { ForecastControls } from "./ForecastControls";
 
 /** Every chart control, collected at the bottom of the dashboard and hidden until asked for. */
 export function ControlsPanel() {
@@ -11,6 +12,11 @@ export function ControlsPanel() {
   const setGranularity = useDashboardStore((s) => s.setGranularity);
   const setIndicatorPlacement = useDashboardStore((s) => s.setIndicatorPlacement);
   const manualRefresh = useDashboardStore((s) => s.manualRefresh);
+  const forecastEnabled = useDashboardStore((s) => s.forecastEnabled);
+  const forecastHorizon = useDashboardStore((s) => s.forecastHorizon);
+  const forecast = useDashboardStore((s) => s.forecast);
+  const setForecastEnabled = useDashboardStore((s) => s.setForecastEnabled);
+  const setForecastHorizon = useDashboardStore((s) => s.setForecastHorizon);
   const [open, setOpen] = useState(() => loadControlsOpen());
 
   function toggle() {
@@ -31,6 +37,13 @@ export function ControlsPanel() {
               Refresh now
             </button>
           </div>
+          <ForecastControls
+            enabled={forecastEnabled}
+            horizon={forecastHorizon}
+            forecast={forecast}
+            onToggle={setForecastEnabled}
+            onHorizonChange={setForecastHorizon}
+          />
           <IndicatorControls placements={indicatorPlacements} onChange={setIndicatorPlacement} />
         </div>
       )}

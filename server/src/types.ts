@@ -114,7 +114,17 @@ export interface AppSettings {
   eventStyles: Record<string, EventTypeStyle>;
 }
 
-export type IndicatorId = "ROC" | "WILLIAMS_R" | "RSI" | "STDDEV";
+export type IndicatorId =
+  | "ROC"
+  | "WILLIAMS_R"
+  | "RSI"
+  | "STDDEV"
+  | "EMA"
+  | "TREND"
+  | "MACD_HIST"
+  | "ADX"
+  | "ATR"
+  | "BB_WIDTH";
 
 export type IndicatorPlacement = "off" | "overlay" | "pane";
 

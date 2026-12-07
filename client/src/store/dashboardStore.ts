@@ -27,6 +27,12 @@ const DEFAULT_INDICATOR_PLACEMENTS: IndicatorPlacements = {
   WILLIAMS_R: "off",
   RSI: "off",
   STDDEV: "off",
+  EMA: "off",
+  TREND: "off",
+  MACD_HIST: "off",
+  ADX: "off",
+  ATR: "off",
+  BB_WIDTH: "off",
 };
 
 interface DashboardState {

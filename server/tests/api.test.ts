@@ -110,6 +110,19 @@ describe("API routes", () => {
     expect(res.body.indicators).toEqual([]);
   });
 
+  it("GET /api/candles loads warm-up history for indicators but returns only the requested candles", async () => {
+    const all = Array.from({ length: 400 }, (_, i) => ({ time: i, open: 1, high: 1.1, low: 0.9, close: 1 + i * 0.001, volume: 1 }));
+    candles.splice(0, candles.length, ...all);
+    const res = await request(app)
+      .get("/api/candles")
+      .query({ pair: "USD/EUR", granularity: "M5", count: 50, indicators: "EMA:overlay" });
+    expect(res.status).toBe(200);
+    expect(res.body.candles).toHaveLength(50);
+    // EMA 200 is already warmed up at the left edge of the displayed range.
+    expect(res.body.indicators[0].lines[2].points).toHaveLength(50);
+    expect(res.body.indicators[0].lines[2].points[0].time).toBe(res.body.candles[0].time);
+  });
+
   it("GET /api/candles rejects an unknown granularity", async () => {
     const res = await request(app).get("/api/candles").query({ pair: "USD/EUR", granularity: "Q1" });
     expect(res.status).toBe(400);

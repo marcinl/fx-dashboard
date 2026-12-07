@@ -48,7 +48,17 @@ export interface PairInfo {
   sourceId: string;
 }
 
-export type IndicatorId = "ROC" | "WILLIAMS_R" | "RSI" | "STDDEV";
+export type IndicatorId =
+  | "ROC"
+  | "WILLIAMS_R"
+  | "RSI"
+  | "STDDEV"
+  | "EMA"
+  | "TREND"
+  | "MACD_HIST"
+  | "ADX"
+  | "ATR"
+  | "BB_WIDTH";
 export type IndicatorPlacement = "off" | "overlay" | "pane";
 
 export const INDICATOR_LABELS: Record<IndicatorId, string> = {
@@ -56,6 +66,12 @@ export const INDICATOR_LABELS: Record<IndicatorId, string> = {
   WILLIAMS_R: "Williams %R",
   RSI: "RSI",
   STDDEV: "STDDEV",
+  EMA: "EMA 20/50/200",
+  TREND: "Trend 30/60/120",
+  MACD_HIST: "MACD histogram",
+  ADX: "ADX",
+  ATR: "ATR",
+  BB_WIDTH: "Bollinger width",
 };
 
 export interface IndicatorSeries {

@@ -3,9 +3,20 @@ import type { CandleService } from "../services/candleService.js";
 import { UnknownPairError } from "../services/candleService.js";
 import { GRANULARITIES } from "../types.js";
 import type { Granularity, IndicatorId, IndicatorPlacement } from "../types.js";
-import { computeIndicator } from "../indicators/index.js";
+import { computeIndicator, INDICATOR_WARMUP_CANDLES } from "../indicators/index.js";
 
-const INDICATOR_IDS: IndicatorId[] = ["ROC", "WILLIAMS_R", "RSI", "STDDEV"];
+const INDICATOR_IDS: IndicatorId[] = [
+  "ROC",
+  "WILLIAMS_R",
+  "RSI",
+  "STDDEV",
+  "EMA",
+  "TREND",
+  "MACD_HIST",
+  "ADX",
+  "ATR",
+  "BB_WIDTH",
+];
 
 function parseIndicatorsParam(raw: string | undefined): Array<{ id: IndicatorId; placement: IndicatorPlacement }> {
   if (!raw) return [];
@@ -35,9 +46,17 @@ export function candleRoutes(candleService: CandleService): Router {
     }
 
     try {
-      const candles = await candleService.getCandles(pair, granularity, count);
       const requested = parseIndicatorsParam(req.query.indicators as string | undefined);
-      const indicators = requested.map(({ id, placement }) => computeIndicator(id, candles, placement));
+      const warmup = Math.max(0, ...requested.map(({ id }) => INDICATOR_WARMUP_CANDLES[id] ?? 0));
+      const history = await candleService.getCandles(pair, granularity, Math.min(count + warmup, 5000));
+      const candles = history.slice(-count);
+      const firstShown = candles[0]?.time ?? 0;
+      const indicators = requested.map(({ id, placement }) => {
+        const series = computeIndicator(id, history, placement);
+        // Computed over the longer history, shown only for the candles on screen.
+        const lines = series.lines.map((l) => ({ ...l, points: l.points.filter((p) => p.time >= firstShown) }));
+        return { ...series, lines };
+      });
       res.json({ pair, granularity, candles, indicators });
     } catch (err) {
       if (err instanceof UnknownPairError) {

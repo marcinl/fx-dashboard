@@ -49,6 +49,8 @@ npm run dev:client   # terminal 2
   click one for a detail panel (title, description, a value, an optional
   link). See "Events" below.
 
+Indicators can be toggled under the chart: ROC, Williams %R, RSI and STDDEV (on price or below); EMA 20/50/200 (on price); 30/60/120 trend, MACD histogram, ADX, ATR and Bollinger width (below).
+
 ## Supported pairs
 
 USD/EUR, USD/AUD, EUR/AUD, XAU/USD, BTC/USD, ETH/USD, JPY/AUD.

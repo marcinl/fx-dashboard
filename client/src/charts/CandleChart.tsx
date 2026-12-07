@@ -17,6 +17,12 @@ const INDICATOR_COLORS: Record<string, string[]> = {
   WILLIAMS_R: ["#f59e0b"],
   RSI: ["#a855f7"],
   STDDEV: ["#22c55e", "#94a3b8", "#22c55e"],
+  EMA: ["#38bdf8", "#f472b6", "#facc15"],
+  TREND: ["#38bdf8", "#f472b6", "#facc15"],
+  MACD_HIST: ["#2dd4bf"],
+  ADX: ["#fb923c"],
+  ATR: ["#c084fc"],
+  BB_WIDTH: ["#a3e635"],
 };
 
 interface CandleChartProps {
@@ -164,12 +170,13 @@ export function CandleChart({
     overlayIndicators.forEach((indicator, idx) => {
       const colors = INDICATOR_COLORS[indicator.id] ?? ["#eab308"];
       indicator.lines.forEach((line, lineIdx) => {
-        const priceScaleId = `overlay-${indicator.id}`;
+        const sharesPriceScale = indicator.id === "EMA";
+        const priceScaleId = sharesPriceScale ? "right" : `overlay-${indicator.id}`;
         // STDDEV lines are genuine price-unit values (bands around price);
         // the others are percentages/oscillator values, so leave them at the
         // default 2-decimal format.
         const lineFormat =
-          indicator.id === "STDDEV"
+          indicator.id === "STDDEV" || sharesPriceScale
             ? { priceFormat: { type: "custom" as const, formatter: formatPrice, minMove } }
             : {};
         const series = chart.addLineSeries({
@@ -181,10 +188,12 @@ export function CandleChart({
           title: indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
           ...lineFormat,
         });
-        series.priceScale().applyOptions({
-          scaleMargins: { top: 0.05, bottom: 1 - priceBottom },
-          visible: false,
-        });
+        if (!sharesPriceScale) {
+          series.priceScale().applyOptions({
+            scaleMargins: { top: 0.05, bottom: 1 - priceBottom },
+            visible: false,
+          });
+        }
         series.setData(line.points.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
         indicatorSeriesRef.current.push(series);
       });
@@ -213,7 +222,7 @@ export function CandleChart({
           priceScaleId,
           lastValueVisible: lineIdx === 0,
           priceLineVisible: false,
-          title: indicator.label,
+          title: indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
           autoscaleInfoProvider: indicator.fixedRange
             ? () => ({
                 priceRange: { minValue: indicator.fixedRange![0], maxValue: indicator.fixedRange![1] },

@@ -4,6 +4,7 @@ import { calculateROC } from "../src/indicators/roc.js";
 import { calculateWilliamsR } from "../src/indicators/williamsR.js";
 import { calculateRSI } from "../src/indicators/rsi.js";
 import { calculateStdDev, calculateStdDevBands } from "../src/indicators/stddev.js";
+import { computeIndicator } from "../src/indicators/index.js";
 
 function candle(time: number, close: number, high = close, low = close): Candle {
   return { time, open: close, high, low, close, volume: 0 };
@@ -103,5 +104,29 @@ describe("calculateStdDevBands", () => {
       expect(band.lower).toBeLessThanOrEqual(band.middle);
       expect(band.upper - band.middle).toBeCloseTo(band.middle - band.lower, 10);
     }
+  });
+});
+
+describe("computeIndicator (added indicators)", () => {
+  const candles = Array.from({ length: 400 }, (_, i) =>
+    candle(i, 100 + Math.sin(i / 9) * 4 + i * 0.01, 106 + i * 0.01, 94 + i * 0.01),
+  );
+
+  it("draws three EMA lines, each starting after its own warm-up", () => {
+    const ema = computeIndicator("EMA", candles, "overlay");
+    expect(ema.lines.map((l) => l.key)).toEqual(["20", "50", "200"]);
+    expect(ema.lines.map((l) => l.points[0].time)).toEqual([19, 49, 199]);
+  });
+
+  it("draws 30/60/120 trend lines", () => {
+    const trend = computeIndicator("TREND", candles, "pane");
+    expect(trend.lines.map((l) => l.points[0].time)).toEqual([30, 60, 120]);
+  });
+
+  it.each(["MACD_HIST", "ADX", "ATR", "BB_WIDTH"] as const)("%s yields one finite line", (id) => {
+    const series = computeIndicator(id, candles, "pane");
+    expect(series.lines).toHaveLength(1);
+    expect(series.lines[0].points.length).toBeGreaterThan(300);
+    expect(series.lines[0].points.every((p) => Number.isFinite(p.value))).toBe(true);
   });
 });

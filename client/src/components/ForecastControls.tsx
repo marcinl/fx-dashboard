@@ -45,7 +45,7 @@ export function ForecastControls({ enabled, horizon, forecast, onToggle, onHoriz
       )}
       {enabled && forecast?.status === "ok" && (
         <span className="forecast-legend">
-          White line: median · Shaded: 50% range (price ends up outside it about half the time) · Red dashes: 80% range · Coloured dashes: indicator forecasts
+          White line: median · Shaded: 50% range (price ends up outside it about half the time) · Red dashes: 80% range · Coloured dashes: forecasts for ATR, ADX, RSI, Williams %R, Bollinger width and STDDEV below
         </span>
       )}
     </div>

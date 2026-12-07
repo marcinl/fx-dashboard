@@ -292,17 +292,16 @@ export function CandleChart({
 
       // Indicator forecasts go on the same price scale as their history, or they would not line up.
       for (const line of buildIndicatorForecasts(indicators, forecast)) {
-        const onPriceScale = line.placement === "overlay" && line.id === "EMA";
         const colors = INDICATOR_COLORS[line.id] ?? ["#eab308"];
         const series = chart.addLineSeries({
           color: colors[line.lineIndex % colors.length],
           lineWidth: 2,
           lineStyle: LineStyle.Dashed,
-          priceScaleId: onPriceScale ? "right" : `${line.placement}-${line.id}`,
+          priceScaleId: `${line.placement}-${line.id}`,
           priceLineVisible: false,
           lastValueVisible: false,
           crosshairMarkerVisible: false,
-          ...(onPriceScale || line.id === "STDDEV"
+          ...(line.id === "STDDEV"
             ? { priceFormat: { type: "custom" as const, formatter: formatPrice, minMove } }
             : {}),
         });

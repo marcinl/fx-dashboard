@@ -43,6 +43,26 @@ export function defaultUseIndicators(): boolean {
   return process.env.FORECAST_USE_INDICATORS === "1";
 }
 
+/**
+ * Indicators whose Timestral forecast earned its place in replay tests. EMA, trend, ROC, MACD
+ * histogram and STDDEV on price are deliberately absent: plain arithmetic did as well or better,
+ * so they are shown from known data only. STDDEV qualifies only as the line below the chart.
+ */
+export function isForecastableIndicator(id: IndicatorId, placement: IndicatorPlacement): boolean {
+  switch (id) {
+    case "ATR":
+    case "ADX":
+    case "BB_WIDTH":
+    case "RSI":
+    case "WILLIAMS_R":
+      return placement !== "off";
+    case "STDDEV":
+      return placement === "pane";
+    default:
+      return false;
+  }
+}
+
 export class ForecastService {
   constructor(
     private candles: CandleService,
@@ -114,7 +134,7 @@ export class ForecastService {
   ): Promise<ForecastIndicator[]> {
     const out: ForecastIndicator[] = [];
     for (const { id, placement } of requested) {
-      if (placement === "off") continue;
+      if (!isForecastableIndicator(id, placement)) continue;
       const series = computeIndicator(id, candles, placement);
       const lines: ForecastIndicator["lines"] = [];
       for (const line of series.lines) {

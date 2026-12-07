@@ -49,7 +49,7 @@ npm run dev:client   # terminal 2
   click one for a detail panel (title, description, a value, an optional
   link). See "Events" below.
 
-While the forecast is on, each enabled indicator also gets a dashed median forecast, predicted from that indicator's own history (so it need not agree with the price forecast).
+While the forecast is on, ATR, ADX, RSI, Williams %R, Bollinger width and STDDEV (below) also get a dashed median forecast, predicted from that indicator's own history (so it need not agree with the price forecast). EMA, trend, ROC, MACD histogram and STDDEV on price are calculated from known candles only and are not forecast: in replay tests Timestral did no better than simple arithmetic for them.
 
 Indicators can be toggled under the chart: ROC, Williams %R, RSI and STDDEV (on price or below); EMA 20/50/200 (on price); 30/60/120 trend, MACD histogram, ADX, ATR and Bollinger width (below).
 

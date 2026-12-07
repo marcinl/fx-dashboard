@@ -12,7 +12,7 @@ import {
   macdHistogramPercent,
   trendPercent,
 } from "../src/indicators/features.js";
-import { ForecastService } from "../src/services/forecastService.js";
+import { ForecastService, isForecastableIndicator } from "../src/services/forecastService.js";
 import { ForecastUnavailableError, type ForecastClient } from "../src/services/forecastClient.js";
 import { forecastRoutes } from "../src/routes/forecastRoutes.js";
 import type { CandleService } from "../src/services/candleService.js";
@@ -213,18 +213,39 @@ describe("indicator forecasts", () => {
   };
   const service = () => new ForecastService(fakeCandleService(series(600)), recording, 240);
 
-  it("forecasts every line of each enabled indicator on the price forecast's times", async () => {
+  it("forecasts enabled indicators on the price forecast's times, from their own history", async () => {
     contexts.length = 0;
     const res = await service().getForecast("BTC/USD", "H1", 3, [
-      { id: "EMA", placement: "overlay" },
+      { id: "RSI", placement: "pane" },
       { id: "ADX", placement: "off" },
     ]);
     if (res.status !== "ok") throw new Error("expected ok");
     expect(res.indicators).toHaveLength(1);
-    expect(res.indicators![0].lines.map((l) => l.key)).toEqual(["20", "50", "200"]);
     expect(res.indicators![0].lines[0].points.map((p) => p.time)).toEqual(res.points.map((p) => p.time));
-    expect(contexts).toHaveLength(4); // price + three EMA lines
-    expect(contexts[3]).toHaveLength(600 - 199); // EMA 200 history after warm-up
+    expect(contexts).toHaveLength(2); // price + RSI
+    expect(contexts[1]).toHaveLength(600 - 14); // RSI history after warm-up
+  });
+
+  it("does not ask the model to forecast the weak indicators", async () => {
+    contexts.length = 0;
+    const res = await service().getForecast("BTC/USD", "H1", 3, [
+      { id: "EMA", placement: "overlay" },
+      { id: "TREND", placement: "pane" },
+      { id: "ROC", placement: "pane" },
+      { id: "MACD_HIST", placement: "pane" },
+      { id: "STDDEV", placement: "overlay" },
+    ]);
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.indicators).toEqual([]);
+    expect(contexts).toHaveLength(1); // price only
+  });
+
+  it("allows exactly the indicators that passed the replay test", () => {
+    for (const id of ["ATR", "ADX", "BB_WIDTH", "RSI", "WILLIAMS_R", "STDDEV"] as const) {
+      expect(isForecastableIndicator(id, "pane")).toBe(true);
+      expect(isForecastableIndicator(id, "off")).toBe(false);
+    }
+    expect(isForecastableIndicator("STDDEV", "overlay")).toBe(false);
   });
 
   it("keeps bounded oscillators inside their range", async () => {
@@ -239,10 +260,13 @@ describe("indicator forecasts", () => {
   });
 
   it("skips a line without enough history", async () => {
-    const short = new ForecastService(fakeCandleService(series(250)), recording, 240);
-    const res = await short.getForecast("BTC/USD", "H1", 2, [{ id: "EMA", placement: "overlay" }]);
+    const short = new ForecastService(fakeCandleService(series(120)), recording, 50);
+    const res = await short.getForecast("BTC/USD", "H1", 2, [
+      { id: "RSI", placement: "pane" }, // 106 points: enough
+      { id: "ADX", placement: "pane" }, // 93 points: too few
+    ]);
     if (res.status !== "ok") throw new Error("expected ok");
-    expect(res.indicators![0].lines.map((l) => l.key)).toEqual(["20", "50"]); // EMA 200 has only 51 points
+    expect(res.indicators!.map((i) => i.lines.length)).toEqual([1, 0]);
   });
 });
 

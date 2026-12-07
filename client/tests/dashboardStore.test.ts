@@ -139,6 +139,26 @@ describe("dashboardStore", () => {
     expect(state.candlesByPair["USD/AUD"].candles[0].close).toBe(1.55);
   });
 
+  it("ignores a slow candle reply that arrives after a newer indicator choice", async () => {
+    vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+    await useDashboardStore.getState().init();
+
+    let resolveSlow: (r: CandlesResponse) => void = () => {};
+    vi.mocked(api.fetchCandles)
+      .mockImplementationOnce(() => new Promise<CandlesResponse>((resolve) => (resolveSlow = resolve)))
+      .mockImplementationOnce(async (pair) => candlesFor(pair, 3));
+    useDashboardStore.getState().setIndicatorPlacement("RSI", "pane"); // slow
+    useDashboardStore.getState().setIndicatorPlacement("ATR", "pane"); // fast
+    await vi.waitFor(() => expect(useDashboardStore.getState().candlesByPair["USD/EUR"].candles[0].close).toBe(3));
+
+    resolveSlow(candlesFor("USD/EUR", 2));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(useDashboardStore.getState().candlesByPair["USD/EUR"].candles[0].close).toBe(3);
+    useDashboardStore.setState({
+      indicatorPlacements: { ...useDashboardStore.getState().indicatorPlacements, RSI: "off", ATR: "off" },
+    });
+  });
+
   it("fetches events for the focused pair only, keyed by pair", async () => {
     vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
     const eurEvent: MarketEvent = { id: "1", pair: "USD/EUR", time: 1, type: "buy", title: "EUR event" };

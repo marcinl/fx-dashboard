@@ -200,7 +200,11 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
           ([id, placement]) => ({ id, placement }),
         ),
       );
-      set((state) => ({ candlesByPair: { ...state.candlesByPair, [focusedPair]: data } }));
+      const current = get();
+      // Drop a reply that was overtaken by a newer request, or it would hide what the user just enabled.
+      if (current.granularity === granularity && current.indicatorPlacements === indicatorPlacements) {
+        set((state) => ({ candlesByPair: { ...state.candlesByPair, [focusedPair]: data } }));
+      }
     } catch {
       // status banner is driven by /api/status + WS; nothing else to do here
     }

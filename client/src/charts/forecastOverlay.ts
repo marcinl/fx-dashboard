@@ -1,4 +1,4 @@
-import type { Candle, ForecastResponse } from "../types";
+import type { Candle, ForecastResponse, IndicatorId, IndicatorPlacement, IndicatorSeries } from "../types";
 
 export interface TimedValue {
   time: number;
@@ -53,4 +53,36 @@ export function buildForecastOverlay(
     innerUpper: anchored((p) => p.innerUpper),
     background: points.map((p) => ({ time: p.time, value: 1 })),
   };
+}
+
+export interface IndicatorForecastLine {
+  id: IndicatorId;
+  placement: IndicatorPlacement;
+  /** Position of the line within its indicator, so it takes the same colour as its history. */
+  lineIndex: number;
+  data: TimedValue[];
+}
+
+/**
+ * Continues each indicator line that is currently on screen, anchored at its last drawn value.
+ * A forecast for a different placement is ignored: STDDEV, for one, has different lines on
+ * price than below it, and a stale response must not be drawn on the wrong scale.
+ */
+export function buildIndicatorForecasts(
+  indicators: IndicatorSeries[],
+  forecast: ForecastResponse | undefined,
+): IndicatorForecastLine[] {
+  if (!forecast || forecast.status !== "ok") return [];
+  return (forecast.indicators ?? []).flatMap((predicted) => {
+    const shown = indicators.find((i) => i.id === predicted.id && i.placement === predicted.placement);
+    if (!shown) return [];
+    return predicted.lines.flatMap((line) => {
+      const lineIndex = shown.lines.findIndex((l) => l.key === line.key);
+      const last = shown.lines[lineIndex]?.points.at(-1);
+      if (!last) return [];
+      const future = line.points.filter((p) => p.time > last.time);
+      if (future.length === 0) return [];
+      return [{ id: predicted.id, placement: predicted.placement, lineIndex, data: [last, ...future] }];
+    });
+  });
 }

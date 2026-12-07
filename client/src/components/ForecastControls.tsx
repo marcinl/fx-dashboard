@@ -45,7 +45,7 @@ export function ForecastControls({ enabled, horizon, forecast, onToggle, onHoriz
       )}
       {enabled && forecast?.status === "ok" && (
         <span className="forecast-legend">
-          White line: median · Shaded: 50% range (price ends up outside it about half the time) · Dashed: 80% range
+          White line: median · Shaded: 50% range (price ends up outside it about half the time) · Red dashes: 80% range · Coloured dashes: indicator forecasts
         </span>
       )}
     </div>

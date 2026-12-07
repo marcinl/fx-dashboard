@@ -1,6 +1,14 @@
 import { findPairDefinition } from "../config/defaults.js";
 import { buildForecastFeatures } from "../indicators/features.js";
-import type { ForecastResponse, Granularity } from "../types.js";
+import { computeIndicator } from "../indicators/index.js";
+import type {
+  Candle,
+  ForecastIndicator,
+  ForecastResponse,
+  Granularity,
+  IndicatorId,
+  IndicatorPlacement,
+} from "../types.js";
 import type { CandleService } from "./candleService.js";
 import { UnknownPairError } from "./candleService.js";
 import { nextCandleTimes } from "./candleCalendar.js";
@@ -9,6 +17,13 @@ import { ForecastUnavailableError, type ForecastClient } from "./forecastClient.
 /** Recent history sent to the model; plenty of context, bounded latency. */
 export const FORECAST_CONTEXT_CANDLES = 2000;
 export const MAX_FORECAST_HORIZON = 200;
+/** An indicator line with less history than this (after warm-up) is not forecast. */
+export const MIN_INDICATOR_CONTEXT = 100;
+
+export interface ForecastIndicatorRequest {
+  id: IndicatorId;
+  placement: IndicatorPlacement;
+}
 
 /**
  * Default 240 = the longest indicator warm-up (EMA 200) plus a margin, so the
@@ -36,7 +51,12 @@ export class ForecastService {
     private useIndicators: boolean = defaultUseIndicators(),
   ) {}
 
-  async getForecast(pairSymbol: string, granularity: Granularity, horizon: number): Promise<ForecastResponse> {
+  async getForecast(
+    pairSymbol: string,
+    granularity: Granularity,
+    horizon: number,
+    indicators: ForecastIndicatorRequest[] = [],
+  ): Promise<ForecastResponse> {
     const pair = findPairDefinition(pairSymbol);
     if (!pair) throw new UnknownPairError(pairSymbol);
     const steps = Math.min(Math.max(Math.floor(horizon), 1), MAX_FORECAST_HORIZON);
@@ -71,6 +91,48 @@ export class ForecastService {
       innerLower: result.innerLower[i],
       innerUpper: result.innerUpper[i],
     }));
-    return { status: "ok", pair: pair.symbol, granularity, model: result.model, points };
+    return {
+      status: "ok",
+      pair: pair.symbol,
+      granularity,
+      model: result.model,
+      points,
+      indicators: await this.forecastIndicators(candles, indicators, times),
+    };
+  }
+
+  /**
+   * Each indicator line is forecast from its own history rather than derived from the price
+   * forecast: ADX and ATR need highs and lows, which are not forecast, and an indicator of the
+   * median path is not the median of the indicator. Lines are therefore independent of each
+   * other and of the price forecast.
+   */
+  private async forecastIndicators(
+    candles: Candle[],
+    requested: ForecastIndicatorRequest[],
+    times: number[],
+  ): Promise<ForecastIndicator[]> {
+    const out: ForecastIndicator[] = [];
+    for (const { id, placement } of requested) {
+      if (placement === "off") continue;
+      const series = computeIndicator(id, candles, placement);
+      const lines: ForecastIndicator["lines"] = [];
+      for (const line of series.lines) {
+        if (line.points.length < MIN_INDICATOR_CONTEXT) continue;
+        const { median } = await this.client.forecast({
+          context: line.points.map((p) => p.value),
+          covariates: {},
+          horizon: times.length,
+        });
+        // Oscillators such as RSI cannot leave their range, whatever the model says.
+        const [min, max] = series.fixedRange ?? [-Infinity, Infinity];
+        lines.push({
+          key: line.key,
+          points: times.map((time, i) => ({ time, value: Math.min(max, Math.max(min, median[i])) })),
+        });
+      }
+      out.push({ id, placement, lines });
+    }
+    return out;
   }
 }

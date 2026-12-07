@@ -163,6 +163,13 @@ export interface ForecastPoint {
   innerUpper: number;
 }
 
+/** Median-only continuation of one enabled indicator's lines. */
+export interface ForecastIndicator {
+  id: IndicatorId;
+  placement: IndicatorPlacement;
+  lines: Array<{ key: string; points: Array<{ time: number; value: number }> }>;
+}
+
 export type ForecastResponse =
-  | { status: "ok"; pair: string; granularity: Granularity; model: string; points: ForecastPoint[] }
+  | { status: "ok"; pair: string; granularity: Granularity; model: string; points: ForecastPoint[]; indicators?: ForecastIndicator[] }
   | { status: "insufficient_data"; pair: string; granularity: Granularity; have: number; need: number };

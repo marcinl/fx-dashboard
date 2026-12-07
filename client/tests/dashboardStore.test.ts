@@ -201,7 +201,19 @@ describe("dashboardStore", () => {
       useDashboardStore.getState().setFocusedPair("USD/AUD");
       expect(useDashboardStore.getState().forecast).toBeUndefined();
       await vi.waitFor(() => expect(useDashboardStore.getState().forecast?.pair).toBe("USD/AUD"));
-      expect(api.fetchForecast).toHaveBeenLastCalledWith("USD/AUD", FOCUSED_DEFAULT_GRANULARITY, 30);
+      expect(api.fetchForecast).toHaveBeenLastCalledWith("USD/AUD", FOCUSED_DEFAULT_GRANULARITY, 30, expect.any(Array));
+    });
+
+    it("refetches with the enabled indicators when one is switched on", async () => {
+      vi.mocked(api.fetchCandles).mockImplementation(async (pair) => candlesFor(pair, 1));
+      vi.mocked(api.fetchForecast).mockImplementation(async (pair) => okForecast(pair));
+      await useDashboardStore.getState().init();
+      useDashboardStore.getState().setForecastEnabled(true);
+      useDashboardStore.getState().setIndicatorPlacement("RSI", "pane");
+      await vi.waitFor(() =>
+        expect(vi.mocked(api.fetchForecast).mock.lastCall?.[3]).toContainEqual({ id: "RSI", placement: "pane" }),
+      );
+      useDashboardStore.getState().setIndicatorPlacement("RSI", "off");
     });
 
     it("keeps the insufficient_data status so the UI can explain it", async () => {

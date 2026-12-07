@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { parseIndicatorsParam } from "./candleRoutes.js";
 import { UnknownPairError } from "../services/candleService.js";
 import { ForecastUnavailableError } from "../services/forecastClient.js";
 import type { ForecastService } from "../services/forecastService.js";
@@ -18,7 +19,8 @@ export function forecastRoutes(forecastService: ForecastService): Router {
     }
 
     try {
-      res.json(await forecastService.getForecast(pair, granularity, horizon));
+      const indicators = parseIndicatorsParam(req.query.indicators as string | undefined);
+      res.json(await forecastService.getForecast(pair, granularity, horizon, indicators));
     } catch (err) {
       if (err instanceof UnknownPairError) return res.status(404).json({ error: err.message });
       if (err instanceof ForecastUnavailableError) return res.status(503).json({ error: err.message });

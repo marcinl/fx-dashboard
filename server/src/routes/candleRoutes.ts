@@ -18,7 +18,7 @@ const INDICATOR_IDS: IndicatorId[] = [
   "BB_WIDTH",
 ];
 
-function parseIndicatorsParam(raw: string | undefined): Array<{ id: IndicatorId; placement: IndicatorPlacement }> {
+export function parseIndicatorsParam(raw: string | undefined): Array<{ id: IndicatorId; placement: IndicatorPlacement }> {
   if (!raw) return [];
   return raw
     .split(",")

@@ -201,7 +201,60 @@ describe("ForecastService", () => {
   });
 });
 
+describe("indicator forecasts", () => {
+  const contexts: number[][] = [];
+  const recording: ForecastClient = {
+    forecast: async (req) => {
+      contexts.push(req.context);
+      // 500 is far outside any oscillator range, to prove clamping.
+      const flat = Array.from({ length: req.horizon }, () => 500);
+      return { model: "m", median: flat, lower: flat, upper: flat, innerLower: flat, innerUpper: flat };
+    },
+  };
+  const service = () => new ForecastService(fakeCandleService(series(600)), recording, 240);
+
+  it("forecasts every line of each enabled indicator on the price forecast's times", async () => {
+    contexts.length = 0;
+    const res = await service().getForecast("BTC/USD", "H1", 3, [
+      { id: "EMA", placement: "overlay" },
+      { id: "ADX", placement: "off" },
+    ]);
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.indicators).toHaveLength(1);
+    expect(res.indicators![0].lines.map((l) => l.key)).toEqual(["20", "50", "200"]);
+    expect(res.indicators![0].lines[0].points.map((p) => p.time)).toEqual(res.points.map((p) => p.time));
+    expect(contexts).toHaveLength(4); // price + three EMA lines
+    expect(contexts[3]).toHaveLength(600 - 199); // EMA 200 history after warm-up
+  });
+
+  it("keeps bounded oscillators inside their range", async () => {
+    const res = await service().getForecast("BTC/USD", "H1", 2, [
+      { id: "RSI", placement: "pane" },
+      { id: "WILLIAMS_R", placement: "pane" },
+      { id: "ATR", placement: "pane" },
+    ]);
+    if (res.status !== "ok") throw new Error("expected ok");
+    const [rsi, williams, atr] = res.indicators!.map((i) => i.lines[0].points[0].value);
+    expect([rsi, williams, atr]).toEqual([100, 0, 500]);
+  });
+
+  it("skips a line without enough history", async () => {
+    const short = new ForecastService(fakeCandleService(series(250)), recording, 240);
+    const res = await short.getForecast("BTC/USD", "H1", 2, [{ id: "EMA", placement: "overlay" }]);
+    if (res.status !== "ok") throw new Error("expected ok");
+    expect(res.indicators![0].lines.map((l) => l.key)).toEqual(["20", "50"]); // EMA 200 has only 51 points
+  });
+});
+
 describe("GET /api/forecast", () => {
+  it("passes the indicators query parameter through", async () => {
+    const app = express();
+    app.use("/api/forecast", forecastRoutes(new ForecastService(fakeCandleService(series(600)), okClient, 240)));
+    const res = await request(app)
+      .get("/api/forecast")
+      .query({ pair: "BTC/USD", granularity: "H1", horizon: 2, indicators: "RSI:pane,BOGUS:pane" });
+    expect(res.body.indicators.map((i: { id: string }) => i.id)).toEqual(["RSI"]);
+  });
   function appWith(client: ForecastClient, candles = series(300)) {
     const app = express();
     app.use("/api/forecast", forecastRoutes(new ForecastService(fakeCandleService(candles), client, 240)));

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDashboardStore } from "../store/dashboardStore";
-import { CandleChart } from "../charts/CandleChart";
+import { CandleChart, INDICATOR_COLORS } from "../charts/CandleChart";
 import { ErrorBanner } from "./ErrorBanner";
 import { ForecastMessage } from "./ForecastControls";
 import { granularityShortLabel } from "./GranularityControls";
@@ -81,6 +81,21 @@ export function FocusedChart() {
           />
         )}
       </div>
+      {(data?.indicators.length ?? 0) > 0 && (
+        <div className="indicator-key">
+          {data?.indicators.flatMap((indicator) =>
+            indicator.lines.map((line, i) => {
+              const colors = INDICATOR_COLORS[indicator.id] ?? ["#eab308"];
+              return (
+                <span key={`${indicator.id}-${line.key}`} style={{ color: colors[i % colors.length] }}>
+                  ● {indicator.label}
+                  {indicator.lines.length > 1 ? ` (${line.key})` : ""} {line.points.at(-1)?.value.toPrecision(4)}
+                </span>
+              );
+            }),
+          )}
+        </div>
+      )}
       {forecastEnabled && <ForecastMessage loading={forecastLoading} forecast={forecast} error={forecastError} />}
     </section>
   );

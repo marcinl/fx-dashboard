@@ -157,20 +157,29 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   },
 
   async refreshForecast() {
-    const { forecastEnabled, focusedPair, granularity, forecastHorizon } = get();
+    const { forecastEnabled, focusedPair, granularity, forecastHorizon, indicatorPlacements } = get();
     if (!forecastEnabled) {
       set({ forecastLoading: false });
       return;
     }
     set({ forecastLoading: true });
     try {
-      const data = await api.fetchForecast(focusedPair, granularity, forecastHorizon);
+      const data = await api.fetchForecast(
+        focusedPair,
+        granularity,
+        forecastHorizon,
+        (Object.entries(indicatorPlacements) as Array<[IndicatorId, IndicatorPlacement]>).map(([id, placement]) => ({
+          id,
+          placement,
+        })),
+      );
       const current = get();
       // Drop the response if the user changed view while the (slow) request was in flight.
       if (
         current.focusedPair !== focusedPair ||
         current.granularity !== granularity ||
         current.forecastHorizon !== forecastHorizon ||
+        current.indicatorPlacements !== indicatorPlacements ||
         !current.forecastEnabled
       ) {
         return;
@@ -187,6 +196,8 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
   setIndicatorPlacement(id, placement) {
     set((state) => ({ indicatorPlacements: { ...state.indicatorPlacements, [id]: placement } }));
     void get().refreshFocused();
+    // The price forecast stays on screen while the indicator forecasts are fetched.
+    void get().refreshForecast();
   },
 
   async refreshFocused() {

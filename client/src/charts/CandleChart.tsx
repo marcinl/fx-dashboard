@@ -6,13 +6,14 @@ import { buildEventMarkers } from "./eventMarkers";
 import { BandFill } from "./bandFill";
 import {
   buildForecastOverlay,
+  buildIndicatorForecasts,
   FORECAST_BACKGROUND_COLOR,
   FORECAST_BAND_COLOR,
   FORECAST_INNER_FILL_COLOR,
   FORECAST_MEDIAN_COLOR,
 } from "./forecastOverlay";
 
-const INDICATOR_COLORS: Record<string, string[]> = {
+export const INDICATOR_COLORS: Record<string, string[]> = {
   ROC: ["#3b82f6"],
   WILLIAMS_R: ["#f59e0b"],
   RSI: ["#a855f7"],
@@ -156,6 +157,11 @@ export function CandleChart({
     candleSeries.setMarkers(markers);
     eventsAtTimeRef.current = eventsAtTime;
 
+    // In-chart name/value tags sit exactly over the forecast region, so they are dropped while
+    // a forecast is drawn; the key under the chart names the lines instead.
+    const overlay = buildForecastOverlay(candles, forecast);
+    const showTags = overlay === undefined;
+
     for (const series of indicatorSeriesRef.current) chart.removeSeries(series);
     indicatorSeriesRef.current = [];
 
@@ -183,9 +189,9 @@ export function CandleChart({
           color: colors[lineIdx % colors.length],
           lineWidth: 1,
           priceScaleId,
-          lastValueVisible: lineIdx === 0,
+          lastValueVisible: showTags && lineIdx === 0,
           priceLineVisible: false,
-          title: indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
+          title: !showTags ? "" : indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
           ...lineFormat,
         });
         if (!sharesPriceScale) {
@@ -220,9 +226,9 @@ export function CandleChart({
           color: colors[lineIdx % colors.length],
           lineWidth: 1,
           priceScaleId,
-          lastValueVisible: lineIdx === 0,
+          lastValueVisible: showTags && lineIdx === 0,
           priceLineVisible: false,
-          title: indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
+          title: !showTags ? "" : indicator.lines.length > 1 ? `${indicator.label} (${line.key})` : indicator.label,
           autoscaleInfoProvider: indicator.fixedRange
             ? () => ({
                 priceRange: { minValue: indicator.fixedRange![0], maxValue: indicator.fixedRange![1] },
@@ -241,7 +247,6 @@ export function CandleChart({
 
     for (const series of forecastSeriesRef.current) chart.removeSeries(series);
     forecastSeriesRef.current = [];
-    const overlay = buildForecastOverlay(candles, forecast);
     if (overlay) {
       // lightweight-charts v4 has no shaded-region primitive, so the golden
       // background is a full-height area series (a histogram leaves visible
@@ -264,7 +269,6 @@ export function CandleChart({
         data: Array<{ time: number; value: number }>,
         color: string,
         lineStyle: LineStyle,
-        title: string,
         lineWidth: 1 | 2 = 2,
       ) => {
         const series = chart.addLineSeries({
@@ -274,18 +278,37 @@ export function CandleChart({
           priceLineVisible: false,
           lastValueVisible: false,
           crosshairMarkerVisible: false,
-          title,
           priceFormat: { type: "custom", formatter: formatPrice, minMove },
         });
         series.setData(data.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
         forecastSeriesRef.current.push(series);
         return series;
       };
-      addLine(overlay.upper, FORECAST_BAND_COLOR, LineStyle.Dashed, "80% high", 1);
-      addLine(overlay.lower, FORECAST_BAND_COLOR, LineStyle.Dashed, "80% low", 1);
-      const median = addLine(overlay.median, FORECAST_MEDIAN_COLOR, LineStyle.Solid, "Forecast");
+      addLine(overlay.upper, FORECAST_BAND_COLOR, LineStyle.Dashed, 1);
+      addLine(overlay.lower, FORECAST_BAND_COLOR, LineStyle.Dashed, 1);
+      const median = addLine(overlay.median, FORECAST_MEDIAN_COLOR, LineStyle.Solid);
       // Removed together with the median series on the next redraw.
       median.attachPrimitive(new BandFill(overlay.innerUpper, overlay.innerLower, FORECAST_INNER_FILL_COLOR));
+
+      // Indicator forecasts go on the same price scale as their history, or they would not line up.
+      for (const line of buildIndicatorForecasts(indicators, forecast)) {
+        const onPriceScale = line.placement === "overlay" && line.id === "EMA";
+        const colors = INDICATOR_COLORS[line.id] ?? ["#eab308"];
+        const series = chart.addLineSeries({
+          color: colors[line.lineIndex % colors.length],
+          lineWidth: 2,
+          lineStyle: LineStyle.Dashed,
+          priceScaleId: onPriceScale ? "right" : `${line.placement}-${line.id}`,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          ...(onPriceScale || line.id === "STDDEV"
+            ? { priceFormat: { type: "custom" as const, formatter: formatPrice, minMove } }
+            : {}),
+        });
+        series.setData(line.data.map((p) => ({ time: p.time as UTCTimestamp, value: p.value })));
+        forecastSeriesRef.current.push(series);
+      }
     }
 
     // Refit once when a forecast first appears (or its horizon changes) so the

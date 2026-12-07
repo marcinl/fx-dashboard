@@ -70,7 +70,16 @@ export function fetchEvents(pair: string, from?: number, to?: number): Promise<M
   return request(`/api/events?${params.toString()}`);
 }
 
-export function fetchForecast(pair: string, granularity: Granularity, horizon: number): Promise<ForecastResponse> {
+export function fetchForecast(
+  pair: string,
+  granularity: Granularity,
+  horizon: number,
+  indicators: IndicatorRequest[] = [],
+): Promise<ForecastResponse> {
   const params = new URLSearchParams({ pair, granularity, horizon: String(horizon) });
+  const activeIndicators = indicators.filter((i) => i.placement !== "off");
+  if (activeIndicators.length > 0) {
+    params.set("indicators", activeIndicators.map((i) => `${i.id}:${i.placement}`).join(","));
+  }
   return request(`/api/forecast?${params.toString()}`);
 }

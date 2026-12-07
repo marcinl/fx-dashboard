@@ -483,6 +483,14 @@ main {
   font-size: 0.8rem;
 }
 
+.indicator-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.8rem;
+  margin-top: 6px;
+}
+
 .forecast-error {
   color: #ef4444;
 }

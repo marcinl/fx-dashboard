@@ -5,8 +5,6 @@
 Personal, self-hosted dashboard for tracking currency/metal/crypto prices as
 candlestick charts with technical indicators, built on Node.js + React.
 
-![Daily XAU/USD candles, with the other pairs shown underneath](docs/screenshots/xauusd-daily.jpg)
-
 ![XAU/USD with RSI below the price and the controls panel open](docs/screenshots/xauusd-indicators.jpg)
 
 ## Quick start

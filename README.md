@@ -148,31 +148,16 @@ panel, each with its own type label and color.
 
 ## Forecast (Timestral)
 
-The focused chart can overlay a time-series forecast from [Mistral Timestral](https://github.com/mistralai/timestral). It is on by default; use **Forecast (Timestral)** under the chart to switch it off or pick a horizon (both choices are remembered in your browser); the forecast is drawn on a light golden background as a white median line, a light shaded 50% range (p25–p75) and faint red dashed 80% range lines (p10–p90). The horizon is counted in candles of the selected view (30 on the daily view = 30 trading days).
-
-The model sees closing prices only. Setting `FORECAST_USE_INDICATORS=1` on the Node server also feeds it indicator covariates (30/60/120-candle trends, EMA gaps, ADX, MACD histogram, ROC, ATR, Bollinger width); in replay tests that made the ranges overconfident, so it is off by default. Pairs with too little history (e.g. crypto, whose candles are built from polled ticks) show "Forecast not available yet" until `FORECAST_MIN_CONTEXT` candles (default 240) exist. This is an experiment, not trading advice.
+The focused chart can overlay a time-series forecast from [Mistral Timestral](https://github.com/mistralai/timestral). It is on by default; use **Forecast (Timestral)** under the chart to switch it off or pick a horizon (both choices are remembered in your browser). It is drawn on a light golden background as a white median line, a light shaded 50% range (p25–p75) and faint red dashed 80% range lines (p10–p90). The horizon is counted in candles of the selected view (30 on the daily view = 30 trading days). The model sees closing prices only; pairs with fewer than `FORECAST_MIN_CONTEXT` candles (default 240) show "Forecast not available yet". This is an experiment, not trading advice.
 
 Timestral runs in a small Python sidecar (`forecast-service/`) that the Node server calls. Start it before enabling the forecast:
 
 ```bash
-# In a Python >= 3.10 environment that has timestral installed (pip install git+https://github.com/mistralai/timestral.git)
+# Python >= 3.10 with timestral installed, for example from your local clone: pip install -e /path/to/timestral
 python forecast-service/server.py
 ```
 
-The first start downloads the model weights from Hugging Face (Timestral-28M is about 111 MB). Everything is configured by environment variables, so the service can be shipped without hardcoded paths:
-
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `TIMESTRAL_MODEL` | Hugging Face repo id **or** a local directory with `config.json` + `model.safetensors` | `mistralai/Timestral-28M` |
-| `TIMESTRAL_SRC` | Path to a Timestral checkout, if it is not pip-installed | unset |
-| `TIMESTRAL_CACHE_DIR` | Where Hugging Face downloads weights | HF default cache |
-| `TIMESTRAL_OFFLINE` | `1` = never use the network (model must be local or cached) | unset |
-| `TIMESTRAL_DEVICE` | `cpu`, `cuda` or `mps`. Stock Timestral 1.0.0 fails on `mps` (it needs float64); it works only with a locally patched Timestral, and is no faster than CPU for the 28M model | `cuda` if available, else `cpu` |
-| `FORECAST_HOST` / `FORECAST_PORT` | Sidecar bind address | `127.0.0.1` / `4174` |
-| `FORECAST_SERVICE_URL` | Where the Node server finds the sidecar | `http://127.0.0.1:4174` |
-| `FORECAST_MIN_CONTEXT` | Minimum candles needed before forecasting | `240` |
-
-To ship offline, bundle a weights directory, set `TIMESTRAL_MODEL` to it and `TIMESTRAL_OFFLINE=1`. Sidecar tests (tiny random model, no download): `cd forecast-service && python -m pytest`.
+The first start downloads the model weights from Hugging Face (Timestral-28M is about 111 MB). **See [docs/timestral-setup.md](docs/timestral-setup.md)** for pointing the dashboard at a local Timestral clone, choosing a model, running offline, the device options and every environment variable (`TIMESTRAL_*`, `FORECAST_*`), and for what to expect from the forecasts.
 
 ## Credentials
 

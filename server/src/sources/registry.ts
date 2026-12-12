@@ -3,6 +3,7 @@ import type { DataSource } from "./DataSource.js";
 import { OandaSource } from "./oanda.js";
 import { MetalsApiSource } from "./metalsApi.js";
 import { CoinMarketCapSource } from "./coinMarketCap.js";
+import { BitstampSource } from "./bitstamp.js";
 
 /**
  * Central place a new data source gets wired in: instantiate it here (or via
@@ -15,6 +16,7 @@ const factories: Record<string, () => DataSource> = {
   oanda: () => new OandaSource(),
   "metals-api": () => new MetalsApiSource(),
   coinmarketcap: () => new CoinMarketCapSource(),
+  bitstamp: () => new BitstampSource(),
 };
 
 export class SourceRegistry {

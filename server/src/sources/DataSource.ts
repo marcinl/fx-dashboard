@@ -24,6 +24,9 @@ export interface DataSource {
   /** Whether historical OHLC candles are natively available from this source. */
   readonly supportsHistoricalCandles: boolean;
 
+  /** Granularities a historical source cannot serve; those are built locally from polled ticks. */
+  readonly tickBuiltGranularities?: Granularity[];
+
   configure(credentials: DataSourceCredentials): void;
 
   /** Fetch historical candles. Only called when supportsHistoricalCandles is true. */

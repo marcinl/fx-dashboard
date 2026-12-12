@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { OandaSource } from "../src/sources/oanda.js";
 import { MetalsApiSource } from "../src/sources/metalsApi.js";
 import { CoinMarketCapSource } from "../src/sources/coinMarketCap.js";
+import { aggregateDaily, BitstampSource } from "../src/sources/bitstamp.js";
 import { findPairDefinition } from "../src/config/defaults.js";
 
 function jsonResponse(body: unknown, ok = true, status = 200) {
@@ -156,5 +157,95 @@ describe("CoinMarketCapSource", () => {
     const source = new CoinMarketCapSource();
     expect(source.supportsHistoricalCandles).toBe(false);
     await expect(source.getCandles({ pair: btcUsd, granularity: "M5", count: 1 })).rejects.toThrow();
+  });
+});
+
+describe("BitstampSource", () => {
+  const btcUsd = findPairDefinition("BTC/USD")!;
+  const row = (time: number, close = 100) => ({
+    timestamp: String(time),
+    open: "100",
+    high: "110",
+    low: "90",
+    close: String(close),
+    volume: "2",
+  });
+  const page = (times: number[]) => jsonResponse({ data: { ohlc: times.map((t) => row(t)) } });
+  const urls = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map((c) => new URL(String(c[0])));
+
+  it("requests native candles and parses the string fields", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(page([3600, 7200]));
+    vi.stubGlobal("fetch", fetchMock);
+    const candles = await new BitstampSource().getCandles({ pair: btcUsd, granularity: "H1", count: 2 });
+    expect(candles[0]).toEqual({ time: 3600, open: 100, high: 110, low: 90, close: 100, volume: 2 });
+    const [url] = urls(fetchMock);
+    expect(url.pathname).toBe("/api/v2/ohlc/btcusd/");
+    expect(url.searchParams.get("step")).toBe("3600");
+    expect(url.searchParams.get("limit")).toBe("2");
+  });
+
+  it("pages backwards until it has enough, without duplicates", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(page([300, 360])).mockResolvedValueOnce(page([180, 240, 300]));
+    vi.stubGlobal("fetch", fetchMock);
+    const candles = await new BitstampSource().getCandles({ pair: btcUsd, granularity: "M1", count: 4 });
+    expect(candles.map((c) => c.time)).toEqual([180, 240, 300, 360]);
+    expect(urls(fetchMock)[1].searchParams.get("end")).toBe("299");
+  });
+
+  it("stops when history runs out", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(page([60, 120])).mockResolvedValue(page([]));
+    vi.stubGlobal("fetch", fetchMock);
+    const candles = await new BitstampSource().getCandles({ pair: btcUsd, granularity: "M1", count: 5000 });
+    expect(candles).toHaveLength(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("builds Monday-based weekly candles and drops a partial first week", () => {
+    const day = (iso: string, close: number, high: number): import("../src/types.js").Candle => ({
+      time: Date.parse(iso) / 1000,
+      open: close - 1,
+      high,
+      low: close - 2,
+      close,
+      volume: 1,
+    });
+    const weekly = aggregateDaily(
+      [
+        day("2024-01-04T00:00:00Z", 10, 11), // Thursday: its week is incomplete
+        day("2024-01-08T00:00:00Z", 20, 25), // Monday
+        day("2024-01-09T00:00:00Z", 22, 23),
+      ],
+      "W",
+    );
+    expect(weekly).toEqual([{ time: Date.parse("2024-01-08T00:00:00Z") / 1000, open: 19, high: 25, low: 18, close: 22, volume: 2 }]);
+  });
+
+  it("builds calendar-month candles", () => {
+    const mk = (iso: string, close: number) => ({ time: Date.parse(iso) / 1000, open: close, high: close, low: close, close });
+    const monthly = aggregateDaily([mk("2024-01-01T00:00:00Z", 1), mk("2024-01-31T00:00:00Z", 2), mk("2024-02-01T00:00:00Z", 3)], "M");
+    expect(monthly.map((c) => [c.time, c.close])).toEqual([
+      [Date.parse("2024-01-01T00:00:00Z") / 1000, 2],
+      [Date.parse("2024-02-01T00:00:00Z") / 1000, 3],
+    ]);
+  });
+
+  it("returns a real bid/ask quote and rejects an unusable one", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ bid: "48098.77", ask: "48098.78", timestamp: "1796626539" })));
+    expect(await new BitstampSource().getLatestPrice(btcUsd)).toEqual({ bid: 48098.77, ask: 48098.78, time: 1796626539 });
+
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({})));
+    await expect(new BitstampSource().getLatestPrice(btcUsd)).rejects.toThrow(/No Bitstamp quote/);
+  });
+
+  it("surfaces HTTP errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({}, false, 429)));
+    await expect(new BitstampSource().getCandles({ pair: btcUsd, granularity: "H1", count: 1 })).rejects.toThrow(/429/);
+    expect((await new BitstampSource().testConnection()).ok).toBe(false);
+  });
+
+  it("leaves 10-second candles to be built from ticks", async () => {
+    const source = new BitstampSource();
+    expect(source.tickBuiltGranularities).toEqual(["S10"]);
+    await expect(source.getCandles({ pair: btcUsd, granularity: "S10", count: 1 })).rejects.toThrow(/does not provide/);
   });
 });

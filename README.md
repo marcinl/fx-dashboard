@@ -1,5 +1,7 @@
 # fx-dashboard
 
+## work in progress...
+
 Personal, self-hosted dashboard for tracking currency/metal/crypto prices as
 candlestick charts with technical indicators, built on Node.js + React.
 

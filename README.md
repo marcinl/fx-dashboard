@@ -148,6 +148,10 @@ panel, each with its own type label and color.
 
 ## Forecast (Timestral)
 
+![Daily XAU/USD candles with a 60-day Timestral forecast and an RSI forecast](docs/screenshots/xauusd-forecast.jpg)
+
+*XAU/USD, daily view, +60 forecast: the white line is the median, the shaded area the 50% range and the red dashes the 80% range. RSI below the price has its own dashed forecast. It illustrates the display, not a prediction to act on.*
+
 The focused chart can overlay a time-series forecast from [Mistral Timestral](https://github.com/mistralai/timestral). It is on by default; use **Forecast (Timestral)** in the controls panel at the bottom of the dashboard to switch it off or pick a horizon (both choices are remembered in your browser). It is drawn on a light golden background as a white median line, a light shaded 50% range (p25–p75) and faint red dashed 80% range lines (p10–p90). The horizon is counted in candles of the selected view (30 on the daily view = 30 trading days). The model sees closing prices only; pairs with fewer than `FORECAST_MIN_CONTEXT` candles (default 240) show "Forecast not available yet". This is an experiment, not trading advice.
 
 Timestral runs in a small Python sidecar (`forecast-service/`) that the Node server calls. Start it before enabling the forecast:

@@ -51,7 +51,7 @@ npm run dev:client   # terminal 2
 
 While the forecast is on, ATR, ADX, RSI, Williams %R, Bollinger width and STDDEV (below) also get a dashed median forecast, predicted from that indicator's own history (so it need not agree with the price forecast). EMA, trend, ROC, MACD histogram and STDDEV on price are calculated from known candles only and are not forecast: in replay tests Timestral did no better than simple arithmetic for them.
 
-Indicators can be toggled under the chart: ROC, Williams %R, RSI and STDDEV (on price or below); EMA 20/50/200 (on price); 30/60/120 trend, MACD histogram, ADX, ATR and Bollinger width (below).
+Indicators can be toggled in the controls panel at the bottom of the dashboard (hidden until you open it): ROC, Williams %R, RSI and STDDEV (on price or below); EMA 20/50/200 (on price); 30/60/120 trend, MACD histogram, ADX, ATR and Bollinger width (below).
 
 ## Supported pairs
 
@@ -148,7 +148,7 @@ panel, each with its own type label and color.
 
 ## Forecast (Timestral)
 
-The focused chart can overlay a time-series forecast from [Mistral Timestral](https://github.com/mistralai/timestral). It is on by default; use **Forecast (Timestral)** under the chart to switch it off or pick a horizon (both choices are remembered in your browser). It is drawn on a light golden background as a white median line, a light shaded 50% range (p25–p75) and faint red dashed 80% range lines (p10–p90). The horizon is counted in candles of the selected view (30 on the daily view = 30 trading days). The model sees closing prices only; pairs with fewer than `FORECAST_MIN_CONTEXT` candles (default 240) show "Forecast not available yet". This is an experiment, not trading advice.
+The focused chart can overlay a time-series forecast from [Mistral Timestral](https://github.com/mistralai/timestral). It is on by default; use **Forecast (Timestral)** in the controls panel at the bottom of the dashboard to switch it off or pick a horizon (both choices are remembered in your browser). It is drawn on a light golden background as a white median line, a light shaded 50% range (p25–p75) and faint red dashed 80% range lines (p10–p90). The horizon is counted in candles of the selected view (30 on the daily view = 30 trading days). The model sees closing prices only; pairs with fewer than `FORECAST_MIN_CONTEXT` candles (default 240) show "Forecast not available yet". This is an experiment, not trading advice.
 
 Timestral runs in a small Python sidecar (`forecast-service/`) that the Node server calls. Start it before enabling the forecast:
 

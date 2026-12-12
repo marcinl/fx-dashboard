@@ -100,7 +100,7 @@ Fixed in code, not configurable: up to 2,000 recent candles are sent as history,
 | `FX_DASHBOARD_DATA_DIR` | Folder for the candle database and saved settings | `./data` |
 | `FX_DASHBOARD_CREDENTIALS_PATH` | Location of `credentials.json` | `./credentials/credentials.json` |
 
-- **Saved Settings override `credentials.json`.** Once settings have been saved in the app, values in `data/config.json` are used before the credentials file. If you replace an API key in `credentials.json`, also update it in the Settings tab (or remove the old entry from `data/config.json`).
+- **API keys live only in `credentials.json`.** The Settings tab reads and writes that file, keeping a timestamped backup before each change, and `data/config.json` holds preferences only. Changes take effect without a restart. See "Credentials" in the README.
 - **Crypto history.** BTC/USD and ETH/USD get their candles from Bitstamp (no key), so they have enough history for a forecast straight away. The 10-second view fills only from live polling.
 - Forecast requests read candles through the same path as the charts, so the history your data source can provide limits what can be forecast (weekly and monthly views have the fewest candles).
 

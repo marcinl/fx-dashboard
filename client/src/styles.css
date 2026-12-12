@@ -307,9 +307,6 @@ main {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 12px;
-  border-top: 1px solid #1e293b;
-  padding-top: 12px;
 }
 
 .indicator-row {
@@ -464,4 +461,41 @@ main {
 .settings-error {
   color: #ef4444;
   font-size: 13px;
+}
+
+.granularity-label {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.controls-panel {
+  background: #111827;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 4px 16px;
+}
+
+.controls-toggle {
+  width: 100%;
+  background: none;
+  border: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.controls-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #1e293b;
+}
+
+#controls-panel-body {
+  padding-bottom: 12px;
 }

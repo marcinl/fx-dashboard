@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useDashboardStore } from "../store/dashboardStore";
 import { FocusedChart } from "./FocusedChart";
 import { PairTile } from "./PairTile";
+import { ControlsPanel } from "./ControlsPanel";
 
 export function Dashboard() {
   const settings = useDashboardStore((s) => s.settings);
@@ -29,6 +30,7 @@ export function Dashboard() {
           ))}
         </section>
       )}
+      <ControlsPanel />
     </div>
   );
 }

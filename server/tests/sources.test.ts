@@ -173,6 +173,11 @@ describe("BitstampSource", () => {
   const page = (times: number[]) => jsonResponse({ data: { ohlc: times.map((t) => row(t)) } });
   const urls = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map((c) => new URL(String(c[0])));
 
+  it("serves BTC/USD and ETH/USD", () => {
+    expect(btcUsd.sourceId).toBe("bitstamp");
+    expect(findPairDefinition("ETH/USD")!.sourceId).toBe("bitstamp");
+  });
+
   it("requests native candles and parses the string fields", async () => {
     const fetchMock = vi.fn().mockResolvedValue(page([3600, 7200]));
     vi.stubGlobal("fetch", fetchMock);

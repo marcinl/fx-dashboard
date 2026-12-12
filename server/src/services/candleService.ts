@@ -28,7 +28,7 @@ export class CandleService {
     if (!pair) throw new UnknownPairError(pairSymbol);
     const source = this.sources.get(pair.sourceId);
 
-    if (!source.supportsHistoricalCandles) {
+    if (!source.supportsHistoricalCandles || source.tickBuiltGranularities?.includes(granularity)) {
       return this.repository.getCandles(pair.symbol, granularity, count);
     }
 
@@ -57,6 +57,8 @@ export class CandleService {
       this.status.report(source.id, true);
       if (!source.supportsHistoricalCandles) {
         this.repository.appendTick(pair.symbol, time, price);
+      } else if (source.tickBuiltGranularities?.length) {
+        this.repository.appendTick(pair.symbol, time, price, source.tickBuiltGranularities);
       }
       return { symbol: pair.symbol, price, bid, ask, time };
     } catch (err) {

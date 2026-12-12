@@ -106,7 +106,7 @@ describe("CandleService", () => {
 
   it("serves candles purely from the local aggregate cache for sources without historical candles", async () => {
     const crypto = makeCryptoLikeSource();
-    const service = new CandleService(fakeRegistry({ coinmarketcap: crypto }), repository, status);
+    const service = new CandleService(fakeRegistry({ bitstamp: crypto }), repository, status);
 
     // No ticks yet -> empty.
     expect(await service.getCandles("BTC/USD", "M5", 10)).toEqual([]);
@@ -115,6 +115,23 @@ describe("CandleService", () => {
     const afterOneTick = await service.getCandles("BTC/USD", "M5", 10);
     expect(afterOneTick).toHaveLength(1);
     expect(afterOneTick[0].close).toBe(65000);
+  });
+
+  it("builds only the unsupported granularities from ticks for a historical source", async () => {
+    const live: Candle[] = [{ time: 600, open: 1, high: 2, low: 0.5, close: 1.5 }];
+    const bitstamp = makeCryptoLikeSource({
+      id: "bitstamp",
+      supportsHistoricalCandles: true,
+      tickBuiltGranularities: ["S10"],
+      getCandles: async () => live,
+    });
+    const service = new CandleService(fakeRegistry({ bitstamp }), repository, status);
+
+    await service.refreshPair("BTC/USD");
+
+    expect((await service.getCandles("BTC/USD", "S10", 10)).map((c) => c.close)).toEqual([65000]);
+    expect(repository.getCandles("BTC/USD", "M5", 10)).toEqual([]); // ticks do not pollute native sizes
+    expect(await service.getCandles("BTC/USD", "M5", 10)).toEqual(live);
   });
 
   it("reports connection status when refreshPair succeeds and fails", async () => {

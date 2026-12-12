@@ -58,11 +58,11 @@ export class CandleRepository {
     return rows.reverse();
   }
 
-  /** Buckets a live tick into the current candle of every granularity. */
-  appendTick(pair: string, time: number, price: number): void {
+  /** Buckets a live tick into the current candle of every granularity, or only of those given. */
+  appendTick(pair: string, time: number, price: number, granularities: Granularity[] = GRANULARITIES): void {
     this.db.exec("BEGIN");
     try {
-      for (const granularity of GRANULARITIES) {
+      for (const granularity of granularities) {
         const bucketSeconds = GRANULARITY_SECONDS[granularity];
         const bucketStart = Math.floor(time / bucketSeconds) * bucketSeconds;
         const existing = this.db

@@ -6,7 +6,7 @@ import type { AppSettings, DataSourceCredentials, EventTypeStyle, MarkerShape } 
 const SOURCE_LABELS: Record<string, string> = {
   oanda: "OANDA (forex + XAU/USD)",
   "metals-api": "Metals-API (secondary metals source)",
-  coinmarketcap: "CoinMarketCap (BTC/USD, ETH/USD)",
+  coinmarketcap: "CoinMarketCap (not currently used: BTC/USD and ETH/USD come from Bitstamp, no key needed)",
 };
 
 export function Settings() {

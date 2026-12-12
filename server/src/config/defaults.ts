@@ -20,9 +20,9 @@ export const DEFAULT_EVENT_STYLES: Record<string, EventTypeStyle> = {
 /**
  * Default source assignment per pair. OANDA covers forex + XAU/USD directly.
  * Metals-API is registered as a secondary source (used for cross-checking
- * XAU/USD and as the landing spot for future metal pairs). CoinMarketCap only
- * exposes latest quotes on free keys, so crypto pairs build their own candle
- * history locally from polled ticks (see db/candleRepository.ts).
+ * XAU/USD and as the landing spot for future metal pairs). Crypto pairs use
+ * Bitstamp because it serves historical candles without a key; CoinMarketCap
+ * stays registered but only exposes latest quotes on free keys.
  *
  * OANDA instrument codes are fixed by market convention (e.g. AUD_JPY, not
  * JPY_AUD) so some pairs must be inverted to match the requested display
@@ -70,7 +70,7 @@ export const PAIR_DEFINITIONS: PairDefinition[] = [
     base: "BTC",
     quote: "USD",
     assetClass: "crypto",
-    sourceId: "coinmarketcap",
+    sourceId: "bitstamp",
     sourceSymbol: "BTC",
     invert: false,
   },
@@ -79,7 +79,7 @@ export const PAIR_DEFINITIONS: PairDefinition[] = [
     base: "ETH",
     quote: "USD",
     assetClass: "crypto",
-    sourceId: "coinmarketcap",
+    sourceId: "bitstamp",
     sourceSymbol: "ETH",
     invert: false,
   },

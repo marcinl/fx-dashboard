@@ -50,6 +50,7 @@ interface DashboardState {
   refreshTile(symbol: string): Promise<void>;
   refreshAllVisible(): Promise<void>;
   manualRefresh(): Promise<void>;
+  loadSettings(): Promise<void>;
   saveSettings(patch: Partial<AppSettings>): Promise<void>;
   statusForPair(pair: PairInfo | undefined): SourceConnectionStatus | undefined;
 }
@@ -172,6 +173,10 @@ export const useDashboardStore = create<DashboardState>((set, get) => ({
       // fall through to refetch regardless; status banner reflects the failure
     }
     await get().refreshFocused();
+  },
+
+  async loadSettings() {
+    set({ settings: await api.fetchSettings() });
   },
 
   async saveSettings(patch) {

@@ -21,16 +21,18 @@ const factories: Record<string, () => DataSource> = {
 
 export class SourceRegistry {
   private sources = new Map<string, DataSource>();
+  private appliedVersion: number | undefined;
 
   constructor(private configStore: ConfigStore) {
     for (const [id, factory] of Object.entries(factories)) {
-      const source = factory();
-      source.configure(configStore.getSourceCredentials(id));
-      this.sources.set(id, source);
+      this.sources.set(id, factory());
     }
+    this.reconfigure();
   }
 
   get(id: string): DataSource {
+    // Picks up hand edits to the credentials file without a restart.
+    if (this.configStore.credentialsVersion() !== this.appliedVersion) this.reconfigure();
     const source = this.sources.get(id);
     if (!source) {
       throw new Error(`Unknown data source: ${id}`);
@@ -44,6 +46,7 @@ export class SourceRegistry {
 
   /** Re-applies credentials from the config store, e.g. after a Settings update. */
   reconfigure(): void {
+    this.appliedVersion = this.configStore.credentialsVersion();
     for (const source of this.sources.values()) {
       source.configure(this.configStore.getSourceCredentials(source.id));
     }

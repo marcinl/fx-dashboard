@@ -106,6 +106,8 @@ export interface AppSettings {
   enabledPairs: string[];
   focusedPair: string;
   sources: Record<string, DataSourceCredentials>;
+  /** Set when the credentials file cannot be read; reported by the server, never saved. */
+  credentialsError?: string;
   /** Marker appearance per event `type` key; "default" is the fallback for unrecognized types. */
   eventStyles: Record<string, EventTypeStyle>;
 }

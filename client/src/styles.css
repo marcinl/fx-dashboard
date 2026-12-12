@@ -460,3 +460,8 @@ main {
   color: #22c55e;
   font-size: 13px;
 }
+
+.settings-error {
+  color: #ef4444;
+  font-size: 13px;
+}

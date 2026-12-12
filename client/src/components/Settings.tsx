@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDashboardStore } from "../store/dashboardStore";
+import { changedSources } from "../store/changedSources";
 import { MARKER_SHAPE_LABELS } from "../types";
 import type { AppSettings, DataSourceCredentials, EventTypeStyle, MarkerShape } from "../types";
 
@@ -13,9 +14,11 @@ export function Settings() {
   const settings = useDashboardStore((s) => s.settings);
   const pairs = useDashboardStore((s) => s.pairs);
   const saveSettings = useDashboardStore((s) => s.saveSettings);
+  const loadSettings = useDashboardStore((s) => s.loadSettings);
 
   const [form, setForm] = useState<AppSettings | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [newEventType, setNewEventType] = useState("");
   const [newEventShape, setNewEventShape] = useState<MarkerShape>("circle");
   const [newEventColor, setNewEventColor] = useState("#94a3b8");
@@ -23,6 +26,11 @@ export function Settings() {
   useEffect(() => {
     if (settings) setForm(settings);
   }, [settings]);
+
+  // The credentials file may have been edited since the page loaded.
+  useEffect(() => {
+    loadSettings().catch((err: Error) => setSaveError(err.message));
+  }, [loadSettings]);
 
   if (!form) return null;
 
@@ -79,8 +87,15 @@ export function Settings() {
   }
 
   async function handleSave() {
-    if (!form) return;
-    await saveSettings(form);
+    if (!form || !settings) return;
+    setSaveError(null);
+    const { credentialsError: _serverOnly, ...patch } = form;
+    try {
+      await saveSettings({ ...patch, sources: changedSources(settings.sources, form.sources) });
+    } catch (err) {
+      setSaveError((err as Error).message);
+      return;
+    }
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
   }
@@ -173,6 +188,10 @@ export function Settings() {
 
       <section>
         <h3>Data source credentials</h3>
+        <p className="settings-hint">
+          Stored only in the credentials file on the server. A backup of that file is made before each change.
+        </p>
+        {form.credentialsError && <p className="settings-error">{form.credentialsError}</p>}
         {Object.keys(SOURCE_LABELS).map((sourceId) => {
           const creds = form.sources[sourceId] ?? {};
           return (
@@ -217,6 +236,7 @@ export function Settings() {
         Save settings
       </button>
       {saved && <span className="saved-indicator">Saved</span>}
+      {saveError && <p className="settings-error">{saveError}</p>}
     </div>
   );
 }

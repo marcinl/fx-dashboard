@@ -1,7 +1,4 @@
 import type { AppSettings, EventTypeStyle, PairDefinition } from "../types.js";
-import { loadSeedCredentials } from "./credentials.js";
-
-const seedCredentials = loadSeedCredentials();
 
 /**
  * Default marker appearance per event type. "default" is the fallback used
@@ -98,18 +95,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   refreshIntervalSeconds: 10,
   enabledPairs: PAIR_DEFINITIONS.map((p) => p.symbol),
   focusedPair: "USD/EUR",
+  // Blank on purpose: keys come only from the credentials file (see configStore.ts).
   sources: {
-    oanda: {
-      apiKey: seedCredentials.oanda?.apiKey ?? "",
-      accountId: seedCredentials.oanda?.accountId ?? "",
-      environment: seedCredentials.oanda?.environment ?? "demo",
-    },
-    "metals-api": {
-      apiKey: seedCredentials["metals-api"]?.apiKey ?? "",
-    },
-    coinmarketcap: {
-      apiKey: seedCredentials.coinmarketcap?.apiKey ?? "",
-    },
+    oanda: { apiKey: "", accountId: "", environment: "demo" },
+    "metals-api": { apiKey: "" },
+    coinmarketcap: { apiKey: "" },
   },
   eventStyles: DEFAULT_EVENT_STYLES,
 };

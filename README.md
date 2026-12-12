@@ -144,19 +144,28 @@ panel, each with its own type label and color.
 
 ## Credentials
 
-API keys/credentials are never hardcoded in source - they only ever come from
+API keys/credentials are never hardcoded in source. They live in one place,
 `credentials/credentials.json` at the project root (see
-`examples/credentials/credentials.example.json` for the shape). That file,
-`.env`, and `data/` (which holds the runtime candle cache and a copy of
-whatever you've since edited in the Settings tab) are all gitignored, so
-`git status` / `git add .` won't pick them up and this repo is safe to push
-publicly as-is - double check `git status` before your first commit if you
-want extra peace of mind. Note that only the `credentials/` directory at the
-project root is ignored (via `/credentials/` in `.gitignore`); the similarly
-named `examples/credentials/` directory holding the committed template is
-unaffected. The credentials file location can be overridden with the
-`FX_DASHBOARD_CREDENTIALS_PATH` environment variable if you'd rather keep it
-somewhere outside the repo entirely.
+`examples/credentials/credentials.example.json` for the shape). The Settings
+tab reads and writes that same file; `data/config.json` holds preferences only.
+
+- **Changing a key** in Settings, or by editing the file, takes effect without a
+  restart. Hand edits are picked up within one refresh cycle.
+- **Backups:** before the app changes the file, it copies it to
+  `credentials/credentials-backup.json.YYYY-MM-DD_HH-MM-SS`. These contain real
+  keys and are never deleted automatically. Hand edits are not backed up.
+- **Invalid file:** if the file is not valid JSON, the app keeps the last good
+  keys, shows an error and does not overwrite it.
+- **Older installs** kept a copy of the keys in `data/config.json`. It is removed
+  on first start; the credentials file wins. If any value differed, the old
+  config is kept as `credentials/config-backup.json.<date>`.
+
+The `credentials/` directory, `.env` and `data/` are gitignored, so
+`git status` / `git add .` won't pick them up; double check `git status` before
+your first commit anyway. Only `/credentials/` at the project root is ignored;
+`examples/credentials/`, which holds the committed template, is unaffected. The
+file location can be overridden with `FX_DASHBOARD_CREDENTIALS_PATH` (backups
+are then written beside it, so keep it outside the repo or in an ignored folder).
 
 This dashboard has no authentication of its own and is intended to run
 locally/on your own trusted network, not be exposed to the public internet.
